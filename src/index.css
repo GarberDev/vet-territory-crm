@@ -54,16 +54,14 @@
 
 /* MapLibre clean overrides */
 .maplibregl-ctrl-bottom-right {
-  margin-bottom: 12px;
-  margin-right: 12px;
+  margin-bottom: 10px;
+  margin-right: 10px;
 }
 
 .maplibregl-ctrl-attrib {
   font-size: 10px !important;
-  background: rgba(255, 255, 255, 0.72) !important;
+  background: rgba(255, 255, 255, 0.8) !important;
   backdrop-filter: blur(8px);
-  border-radius: 9999px !important;
-  padding: 2px 8px !important;
 }
 
 .maplibregl-marker {

@@ -593,6 +593,7 @@ export function App() {
         syncing={syncing}
         paintMode={paintMode}
         paintColorId={paintColorId}
+        drawerOpen={drawerOpen}
         onSelectRouteFilter={setActiveRouteFilter}
         onTogglePaintMode={() => {
           setPaintMode((v) => {

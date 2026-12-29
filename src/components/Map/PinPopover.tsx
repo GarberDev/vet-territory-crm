@@ -116,7 +116,7 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
   };
 
   return (
-    <div className="pointer-events-auto absolute bottom-4 left-3 right-3 sm:left-4 sm:right-auto sm:w-[410px] z-20 rounded-3xl border border-slate-200/90 bg-white/98 p-4 shadow-float backdrop-blur-md">
+    <div className="pointer-events-auto absolute bottom-4 left-3 right-3 sm:left-4 sm:right-auto sm:w-[410px] z-30 rounded-3xl border border-slate-200/90 bg-white/98 p-4 shadow-float backdrop-blur-md">
       {/* Header: Editable Nickname + Close */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
@@ -205,33 +205,35 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
       </div>
 
       {/* 1-Tap Route Color Selector */}
-      <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
-          Route:
+      <div className="mt-3 space-y-1.5">
+        <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Route Color (1-Tap Assign)
         </span>
-        {routeGroups.map((rg) => {
-          const active = clinic.route_group_id === rg.route_group_id;
-          return (
-            <button
-              key={rg.route_group_id}
-              type="button"
-              title={rg.name}
-              aria-label={`Assign route ${rg.name}`}
-              onClick={() =>
-                onUpdateClinic({
-                  clinic_id: clinic.clinic_id,
-                  route_group_id: active ? '' : rg.route_group_id,
-                })
-              }
-              className={`h-7 w-7 shrink-0 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
-                active ? 'ring-2 ring-offset-2 ring-slate-900 scale-105' : 'opacity-85 hover:opacity-100'
-              }`}
-              style={{ backgroundColor: rg.hex_color }}
-            >
-              {active && <Check className="h-3.5 w-3.5 text-white stroke-[3]" />}
-            </button>
-          );
-        })}
+        <div className="flex flex-wrap items-center gap-2">
+          {routeGroups.map((rg) => {
+            const active = clinic.route_group_id === rg.route_group_id;
+            return (
+              <button
+                key={rg.route_group_id}
+                type="button"
+                title={rg.name}
+                aria-label={`Assign route ${rg.name}`}
+                onClick={() =>
+                  onUpdateClinic({
+                    clinic_id: clinic.clinic_id,
+                    route_group_id: active ? '' : rg.route_group_id,
+                  })
+                }
+                className={`h-7 w-7 shrink-0 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
+                  active ? 'ring-2 ring-offset-2 ring-slate-900 scale-105' : 'opacity-85 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: rg.hex_color }}
+              >
+                {active && <Check className="h-3.5 w-3.5 text-white stroke-[3]" />}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Address + Directions & Phone */}

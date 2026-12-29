@@ -262,7 +262,7 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
   };
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative z-0 isolate h-full w-full">
       <div
         ref={containerRef}
         className={`h-full w-full ${paintMode ? 'cursor-crosshair' : ''}`}
@@ -277,10 +277,10 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
         </div>
       )}
 
-      {/* Map Utility Buttons (My GPS + Fit All) */}
+      {/* Map Utility Buttons (My GPS + Fit All) positioned cleanly above MapLibre Zoom controls */}
       <div
-        className={`absolute bottom-24 z-10 flex flex-col gap-2.5 transition-all duration-200 ${
-          drawerOpen ? 'right-3 md:right-[476px]' : 'right-3'
+        className={`absolute bottom-[156px] z-10 flex flex-col gap-2 transition-all duration-200 ${
+          drawerOpen ? 'right-3 md:right-[476px]' : 'right-2.5'
         }`}
       >
         <button

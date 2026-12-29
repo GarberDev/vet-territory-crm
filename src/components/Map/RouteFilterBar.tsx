@@ -31,6 +31,7 @@ interface RouteFilterBarProps {
   syncing: boolean;
   paintMode: boolean;
   paintColorId: string;
+  drawerOpen?: boolean;
   onSelectRouteFilter: (id: string | null) => void;
   onTogglePaintMode: () => void;
   onSelectPaintColor: (id: string) => void;
@@ -53,6 +54,7 @@ export const RouteFilterBar: React.FC<RouteFilterBarProps> = ({
   syncing,
   paintMode,
   paintColorId,
+  drawerOpen = false,
   onSelectRouteFilter,
   onTogglePaintMode,
   onSelectPaintColor,
@@ -83,7 +85,11 @@ export const RouteFilterBar: React.FC<RouteFilterBarProps> = ({
   const isTodayActive = Boolean(todayGroup && activeRouteFilter === todayGroup.route_group_id);
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-3 sm:p-4 space-y-2.5">
+    <div
+      className={`pointer-events-none absolute left-0 top-0 z-20 p-3 sm:p-4 space-y-2.5 transition-all duration-200 ${
+        drawerOpen ? 'right-0 md:right-[460px]' : 'right-0'
+      }`}
+    >
       {/* Row 1: Search + Primary Actions */}
       <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-1 min-w-[260px] items-center gap-2">
