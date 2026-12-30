@@ -172,7 +172,7 @@ export async function parseErpWorkbook(
   }
   if (headerRowIdx === -1) {
     throw new Error(
-      'Could not find the header row where Column A equals "Salesman 1 Name". Please upload the Bill-To/Ship-To Customer List (.xlsx) ERP export.'
+      'Could not find the header row where Column A equals "Salesman 1 Name". Please upload the Bill-To/Ship-To Customer List (.xlsx) Cognos Import file.'
     );
   }
 
@@ -352,11 +352,11 @@ export async function parseErpWorkbook(
         clinic_id: clinicId,
         contact_id: '',
         email_address: addr,
-        label: isCorpAp ? 'Billing / AP' : 'Primary ERP',
+        label: isCorpAp ? 'Billing / AP' : 'Primary Cognos',
         contact_person_name: '',
         is_primary: !isCorpAp,
         include_in_promos: !isCorpAp,
-        source: 'ERP',
+        source: 'Cognos Import',
         updated_at: now,
       });
     }
@@ -368,7 +368,7 @@ export async function parseErpWorkbook(
         if (seenEmailSet.has(lower)) continue;
         seenEmailSet.add(lower);
         const differentState = billToRow.state && primaryRow.state && billToRow.state !== primaryRow.state;
-        const label = differentState || clinic.parent_name ? 'Billing / AP' : 'Primary ERP';
+        const label = differentState || clinic.parent_name ? 'Billing / AP' : 'Primary Cognos';
         seededEmails.push({
           email_id: makeId('em'),
           clinic_id: clinicId,
@@ -378,7 +378,7 @@ export async function parseErpWorkbook(
           contact_person_name: '',
           is_primary: seenEmailSet.size === 1 && label !== 'Billing / AP',
           include_in_promos: label !== 'Billing / AP',
-          source: 'ERP',
+          source: 'Cognos Import',
           updated_at: now,
         });
       }
@@ -438,7 +438,7 @@ export async function parseErpWorkbook(
             contact_person_name: '',
             is_primary: false,
             include_in_promos: true,
-            source: 'ERP-MVSO',
+            source: 'Cognos Import (MVSO)',
             updated_at: now,
           });
         }

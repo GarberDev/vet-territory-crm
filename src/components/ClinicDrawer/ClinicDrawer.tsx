@@ -10,7 +10,6 @@ import {
   StickyNote,
   Users,
   Mail,
-  Sparkles,
   Building,
   FileText,
 } from 'lucide-react';
@@ -19,7 +18,6 @@ import {
   ClinicEmail,
   ClinicNote,
   Contact,
-  CrmConfig,
   InteractionType,
   RouteGroup,
   UNASSIGNED_ROUTE_COLOR,
@@ -28,17 +26,14 @@ import {
   buildFullAddress,
   copyText,
   formatClinicShareText,
-  getInvoiceRecency,
   telHref,
 } from '../../lib/formatters';
-import { SheetsClient } from '../../lib/sheetsApi';
 import { NavIconsBar } from '../Map/NavIconsBar';
 import { NotesTab } from './NotesTab';
 import { ContactsTab } from './ContactsTab';
 import { EmailsTab } from './EmailsTab';
-import { AiEmailTab } from './AiEmailTab';
 
-type SideTab = 'contacts' | 'emails' | 'ai' | 'erp';
+type SideTab = 'contacts' | 'emails' | 'account';
 type MobileTab = 'call_log' | SideTab;
 
 interface ClinicDrawerProps {
@@ -47,8 +42,6 @@ interface ClinicDrawerProps {
   emails: ClinicEmail[];
   notes: ClinicNote[];
   routeGroups: RouteGroup[];
-  config: CrmConfig;
-  sheetsClient: SheetsClient;
   onClose: () => void;
   onUpdateClinic: (patch: Partial<Clinic> & { clinic_id: string }) => Promise<void>;
   onUpsertContact: (contact: Contact) => Promise<void>;
@@ -73,8 +66,6 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
   emails,
   notes,
   routeGroups,
-  config,
-  sheetsClient,
   onClose,
   onUpdateClinic,
   onUpsertContact,
@@ -104,7 +95,6 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
   const currentRoute = routeGroups.find((rg) => rg.route_group_id === clinic.route_group_id);
   const routeHex = currentRoute?.hex_color || UNASSIGNED_ROUTE_COLOR;
   const primaryEmail = emails.find((e) => e.is_primary) || emails[0];
-  const recency = getInvoiceRecency(clinic.last_invoice_date);
   const fullAddr = buildFullAddress(clinic);
 
   const handleSaveNickname = async () => {
@@ -153,7 +143,7 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
     (clinic.billing_address_1 !== clinic.address_1 ||
       clinic.billing_state !== clinic.state);
 
-  const renderErpDetailsPanel = () => (
+  const renderAccountDetailsPanel = () => (
     <div className="space-y-4">
       {/* Route Assignment Section */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm">
@@ -224,10 +214,10 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
         )}
       </div>
 
-      {/* ERP Account Profile */}
+      {/* Cognos Import Account Profile */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm text-xs">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          ERP Account Details
+          Cognos Import Account Details
         </h4>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -372,7 +362,7 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
                       onClick={handleToggleLock}
                       title={
                         clinic.nickname_locked
-                          ? 'Nickname locked against ERP overwrite'
+                          ? 'Nickname locked against Cognos Import overwrite'
                           : 'Auto-generated nickname (tap to lock)'
                       }
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
@@ -418,14 +408,11 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
                       {clinic.parent_name}
                     </span>
                   )}
-                  <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${recency.badgeClass}`}>
-                    Inv: {recency.label}
-                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Right Quick Actions: Copy Clinic Info, Call, and Address + 4 Nav Icons */}
+            {/* Right Quick Actions: Copy Clinic Info + Call */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -464,14 +451,13 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
             </div>
           )}
 
-          {/* Mobile / Portrait Segmented Tabs (< lg) */}
-          <div className="grid grid-cols-5 gap-1 rounded-2xl bg-slate-100 p-1 lg:hidden">
+          {/* Mobile / Portrait Segmented Tabs (< lg) — 4 clean tabs (AI Email removed) */}
+          <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1 lg:hidden">
             {[
               { id: 'call_log' as MobileTab, label: 'Call Log', icon: StickyNote, count: notes.length },
               { id: 'contacts' as MobileTab, label: 'Contacts', icon: Users, count: contacts.length },
               { id: 'emails' as MobileTab, label: 'Emails', icon: Mail, count: emails.length },
-              { id: 'ai' as MobileTab, label: 'AI Email', icon: Sparkles },
-              { id: 'erp' as MobileTab, label: 'ERP', icon: FileText },
+              { id: 'account' as MobileTab, label: 'Account', icon: FileText },
             ].map((t) => {
               const Icon = t.icon;
               const active = mobileTab === t.id;
@@ -485,7 +471,7 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden sm:inline">{t.label}</span>
+                  <span>{t.label}</span>
                   {t.count !== undefined && t.count > 0 && (
                     <span className="rounded-full bg-slate-200/80 px-1.5 text-[10px]">
                       {t.count}
@@ -516,19 +502,17 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
             />
           </div>
 
-          {/* Right Companion Rail (33% width): Contacts, Emails, AI Email, ERP Info */}
+          {/* Right Companion Rail (33% width): Contacts, Emails, Account (AI Email removed) */}
           <div
             className={`h-full flex-col overflow-hidden bg-slate-50/70 lg:col-span-4 ${
               mobileTab !== 'call_log' ? 'flex' : 'hidden lg:flex'
             }`}
           >
-            {/* Desktop/iPad Landscape Side Rail Tabs */}
-            <div className="hidden lg:grid grid-cols-4 gap-1 border-b border-slate-200 bg-white p-2.5 shrink-0">
+            <div className="hidden lg:grid grid-cols-3 gap-1.5 border-b border-slate-200 bg-white p-2.5 shrink-0">
               {[
                 { id: 'contacts' as SideTab, label: 'Contacts', icon: Users, count: contacts.length },
                 { id: 'emails' as SideTab, label: 'Emails', icon: Mail, count: emails.length },
-                { id: 'ai' as SideTab, label: 'AI Mail', icon: Sparkles },
-                { id: 'erp' as SideTab, label: 'Account', icon: FileText },
+                { id: 'account' as SideTab, label: 'Account', icon: FileText },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = sideTab === t.id;
@@ -537,7 +521,7 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setSideTab(t.id)}
-                    className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition-all whitespace-nowrap ${
+                    className={`flex min-h-[40px] items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold transition-all whitespace-nowrap ${
                       active
                         ? 'bg-teal-700 text-white shadow-sm'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
@@ -551,15 +535,14 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 crm-scroll">
-              {((mobileTab === 'contacts' && typeof window !== 'undefined') || sideTab === 'contacts') &&
-                (mobileTab === 'contacts' || mobileTab === 'call_log') && (
-                  <ContactsTab
-                    clinicId={clinic.clinic_id}
-                    contacts={contacts}
-                    onUpsertContact={onUpsertContact}
-                    onDeleteContact={onDeleteContact}
-                  />
-                )}
+              {((mobileTab === 'contacts') || (mobileTab === 'call_log' && sideTab === 'contacts')) && (
+                <ContactsTab
+                  clinicId={clinic.clinic_id}
+                  contacts={contacts}
+                  onUpsertContact={onUpsertContact}
+                  onDeleteContact={onDeleteContact}
+                />
+              )}
               {((mobileTab === 'emails') || (mobileTab === 'call_log' && sideTab === 'emails')) && (
                 <EmailsTab
                   clinicId={clinic.clinic_id}
@@ -568,18 +551,8 @@ export const ClinicDrawer: React.FC<ClinicDrawerProps> = ({
                   onDeleteEmail={onDeleteEmail}
                 />
               )}
-              {((mobileTab === 'ai') || (mobileTab === 'call_log' && sideTab === 'ai')) && (
-                <AiEmailTab
-                  clinic={clinic}
-                  contacts={contacts}
-                  emails={emails}
-                  notes={notes}
-                  config={config}
-                  sheetsClient={sheetsClient}
-                />
-              )}
-              {((mobileTab === 'erp') || (mobileTab === 'call_log' && sideTab === 'erp')) &&
-                renderErpDetailsPanel()}
+              {((mobileTab === 'account') || (mobileTab === 'call_log' && sideTab === 'account')) &&
+                renderAccountDetailsPanel()}
             </div>
           </div>
         </div>

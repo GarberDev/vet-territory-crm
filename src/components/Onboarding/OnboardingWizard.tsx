@@ -29,7 +29,7 @@ const STEPS = [
   { id: 2, label: 'Code.gs' },
   { id: 3, label: 'Deploy' },
   { id: 4, label: 'Verify' },
-  { id: 5, label: 'ERP Import' },
+  { id: 5, label: 'Cognos Import' },
 ];
 
 export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
@@ -229,10 +229,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             <div className="space-y-5">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Step 5 — Initial ERP Import (Optional) &amp; Launch Map
+                  Step 5 — Initial Cognos Import (Optional) &amp; Launch Map
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Upload your Bill-To/Ship-To Customer List (.xlsx) now to populate your map pins, or skip and open the map first. Future ERP updates can always be uploaded inside Settings.
+                  Upload your Bill-To/Ship-To Customer List (.xlsx) now to populate your map pins, or skip and open the map first. Future Cognos Import updates can always be uploaded inside Settings.
                 </p>
               </div>
               <ErpImportPanel

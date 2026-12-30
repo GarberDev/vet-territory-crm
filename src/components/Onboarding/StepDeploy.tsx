@@ -101,7 +101,7 @@ export const StepDeploy: React.FC<StepDeployProps> = ({
       <ol className="space-y-2.5 text-sm text-slate-700">
         {[
           'In Apps Script, open Project Settings (gear icon on left sidebar) → Script Properties → Add script property.',
-          'Set Property: API_TOKEN and paste your generated token above, then click Save script properties. (Optional: add AUTHORIZED_EMAIL matching your email, and LLM_API_KEY if you want server-side AI email drafts.)',
+          'Set Property: API_TOKEN and paste your generated token above, then click Save script properties. (Optional: add AUTHORIZED_EMAIL matching your email.)',
           'Click Deploy (top right) → New deployment → gear icon → select Web app.',
           'Set Execute as: Me and Who has access: Anyone (requests are locked by your API_TOKEN).',
           'Click Deploy, authorize if prompted, and copy the Web App URL ending in /exec.',

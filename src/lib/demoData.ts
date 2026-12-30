@@ -501,7 +501,7 @@ export function createDemoBootstrapData(): BootstrapData {
         contact_person_name: 'PVCC Corporate AP',
         is_primary: false,
         include_in_promos: false,
-        source: 'ERP',
+        source: 'Cognos Import',
         updated_at: now,
       },
       {
@@ -513,7 +513,7 @@ export function createDemoBootstrapData(): BootstrapData {
         contact_person_name: 'Online Store Admin',
         is_primary: false,
         include_in_promos: true,
-        source: 'ERP-MVSO',
+        source: 'Cognos Import (MVSO)',
         updated_at: now,
       },
       {
@@ -525,7 +525,7 @@ export function createDemoBootstrapData(): BootstrapData {
         contact_person_name: 'Dr. Raj Patel',
         is_primary: true,
         include_in_promos: true,
-        source: 'ERP',
+        source: 'Cognos Import',
         updated_at: now,
       },
       {
@@ -549,7 +549,7 @@ export function createDemoBootstrapData(): BootstrapData {
         contact_person_name: 'Ordering Desk',
         is_primary: true,
         include_in_promos: true,
-        source: 'ERP',
+        source: 'Cognos Import',
         updated_at: now,
       },
     ],

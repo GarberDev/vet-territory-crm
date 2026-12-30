@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  X,
   Phone,
   Copy,
   Check,
@@ -25,7 +24,6 @@ import {
   buildFullAddress,
   copyText,
   formatClinicShareText,
-  getInvoiceRecency,
   getTodayIso,
   telHref,
 } from '../../lib/formatters';
@@ -36,7 +34,6 @@ interface PinPopoverProps {
   primaryContact?: Contact;
   primaryEmail?: ClinicEmail;
   routeGroups: RouteGroup[];
-  onClose: () => void;
   onOpenFullCrm: () => void;
   onUpdateClinic: (patch: Partial<Clinic> & { clinic_id: string }) => Promise<void>;
   onQuickAddNote: (payload: {
@@ -54,7 +51,6 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
   primaryContact,
   primaryEmail,
   routeGroups,
-  onClose,
   onOpenFullCrm,
   onUpdateClinic,
   onQuickAddNote,
@@ -86,7 +82,6 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
     setSpokenWith(primaryContact?.full_name || '');
   }, [clinic.clinic_id, clinic.nickname, clinic.lunch_hours, clinic.best_visit_days, primaryContact?.full_name]);
 
-  const recency = getInvoiceRecency(clinic.last_invoice_date);
   const fullAddr = buildFullAddress(clinic);
 
   const handleSaveDetails = async () => {
@@ -115,7 +110,6 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
       clinic_id: clinic.clinic_id,
       route_group_id: routeGroupId,
     });
-    // Once assigned, automatically lock the card color (exit edit mode)
     if (routeGroupId) {
       setIsEditing(false);
     }
@@ -166,7 +160,7 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
             }
       }
     >
-      {/* Colored Header Section */}
+      {/* Colored Header Section (dismisses automatically on map move — no X button needed) */}
       <div
         className={`px-4 pt-4 pb-3 ${
           isRouteAssigned ? 'text-white' : 'text-slate-900 border-b border-slate-100'
@@ -198,79 +192,53 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setIsEditing((v) => !v)}
-              aria-label={isEditing ? 'Close edit mode' : 'Edit clinic details'}
-              title={isEditing ? 'Cancel Edit' : 'Edit Clinic & Route Color'}
-              className={`inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-bold transition-colors ${
-                isRouteAssigned
-                  ? isEditing
-                    ? 'bg-white text-slate-900'
-                    : 'bg-white/20 text-white hover:bg-white/30'
-                  : isEditing
-                  ? 'bg-teal-700 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>{isEditing ? 'Editing' : 'Edit'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close popover"
-              className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
-                isRouteAssigned
-                  ? 'bg-black/15 text-white hover:bg-black/25'
-                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
-              }`}
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Status Badges Row */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+          <button
+            type="button"
+            onClick={() => setIsEditing((v) => !v)}
+            aria-label={isEditing ? 'Close edit mode' : 'Edit clinic details'}
+            title={isEditing ? 'Cancel Edit' : 'Edit Clinic & Route Color'}
+            className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-xl px-3 text-xs font-bold transition-colors ${
               isRouteAssigned
-                ? 'bg-white/95 text-slate-900 border-white/60'
-                : recency.badgeClass
+                ? isEditing
+                  ? 'bg-white text-slate-900'
+                  : 'bg-white/20 text-white hover:bg-white/30'
+                : isEditing
+                ? 'bg-teal-700 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <span
-              className="mr-1.5 h-2 w-2 rounded-full"
-              style={{ backgroundColor: recency.dotColor }}
-            />
-            Inv: {recency.label}
-          </span>
-          {clinic.salesman_2_name && (
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                isRouteAssigned
-                  ? 'bg-black/20 text-white'
-                  : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              ISR: {clinic.salesman_2_name}
-            </span>
-          )}
-          {clinic.parent_name && (
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                isRouteAssigned
-                  ? 'bg-black/20 text-white'
-                  : 'bg-indigo-50 text-indigo-700'
-              }`}
-            >
-              {clinic.parent_name}
-            </span>
-          )}
+            <Pencil className="h-3.5 w-3.5" />
+            <span>{isEditing ? 'Editing' : 'Edit'}</span>
+          </button>
         </div>
+
+        {/* Status Badges Row (ISR & Buying Group only — Last Invoice removed) */}
+        {(clinic.salesman_2_name || clinic.parent_name) && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {clinic.salesman_2_name && (
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  isRouteAssigned
+                    ? 'bg-black/20 text-white'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                ISR: {clinic.salesman_2_name}
+              </span>
+            )}
+            {clinic.parent_name && (
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  isRouteAssigned
+                    ? 'bg-black/20 text-white'
+                    : 'bg-indigo-50 text-indigo-700'
+                }`}
+              >
+                {clinic.parent_name}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Inner High-Contrast Surface */}
@@ -399,7 +367,7 @@ export const PinPopover: React.FC<PinPopoverProps> = ({
             </div>
           )}
 
-          {/* Phone (1-tap call only — NO copy button next to phone) & Primary Email */}
+          {/* Phone (1-tap call only) & Primary Email */}
           {(clinic.phone || primaryEmail) && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
               {clinic.phone && (

@@ -71,7 +71,7 @@ export type EmailLabel =
   | 'Promos / Marketing'
   | 'Billing / AP'
   | 'MVSO'
-  | 'Primary ERP';
+  | 'Primary Cognos';
 
 export const EMAIL_LABELS: EmailLabel[] = [
   'Purchaser',
@@ -81,7 +81,7 @@ export const EMAIL_LABELS: EmailLabel[] = [
   'Promos / Marketing',
   'Billing / AP',
   'MVSO',
-  'Primary ERP',
+  'Primary Cognos',
 ];
 
 export interface ClinicEmail {

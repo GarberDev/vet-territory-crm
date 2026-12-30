@@ -214,7 +214,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <ArrowRight className="h-4 w-4" />
           </button>
           <p className="text-center text-[11px] text-slate-500 -mt-2">
-            Step-by-step setup to link your private Google Sheet &amp; upload your first ERP list.
+            Step-by-step setup to link your private Google Sheet &amp; upload your first Cognos Import list.
           </p>
         </div>
 

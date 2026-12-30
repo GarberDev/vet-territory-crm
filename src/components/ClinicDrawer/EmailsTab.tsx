@@ -57,7 +57,7 @@ export const EmailsTab: React.FC<EmailsTabProps> = ({
     setForm({
       email_id: em.email_id,
       email_address: em.email_address,
-      label: em.label || 'Primary ERP',
+      label: em.label || 'Primary Cognos',
       contact_person_name: em.contact_person_name || '',
       is_primary: em.is_primary,
       include_in_promos: em.include_in_promos,

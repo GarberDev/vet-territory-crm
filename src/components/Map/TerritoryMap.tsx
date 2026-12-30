@@ -3,44 +3,39 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { LocateFixed, Maximize2, Loader2 } from 'lucide-react';
 import { Clinic, RouteGroup, UNASSIGNED_ROUTE_COLOR } from '../../types';
-import { computeDisplayCoordinates, getInvoiceRecency } from '../../lib/formatters';
-
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+import { computeDisplayCoordinates } from '../../lib/formatters';
+import { getMapStyleOption, MapStyleId } from '../../lib/mapStyles';
 
 interface TerritoryMapProps {
   clinics: Clinic[];
   routeGroups: RouteGroup[];
   selectedClinicId: string | null;
-  drawerOpen: boolean;
-  paintMode: boolean;
-  paintColorId: string;
+  mapStyleId: MapStyleId;
   flyToTarget: { clinicId: string; timestamp: number } | null;
   onPinClick: (clinic: Clinic) => void;
-  onMapBackgroundClick: () => void;
+  onMapMoveDismiss: () => void;
 }
 
 export const TerritoryMap: React.FC<TerritoryMapProps> = ({
   clinics,
   routeGroups,
   selectedClinicId,
-  drawerOpen,
-  paintMode,
-  paintColorId,
+  mapStyleId,
   flyToTarget,
   onPinClick,
-  onMapBackgroundClick,
+  onMapMoveDismiss,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const appliedStyleRef = useRef<MapStyleId>(mapStyleId);
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const gpsMarkerRef = useRef<maplibregl.Marker | null>(null);
   const hasAutoFitRef = useRef(false);
 
-  // Keep latest callbacks in refs so marker click handlers never go stale
   const onPinClickRef = useRef(onPinClick);
   onPinClickRef.current = onPinClick;
-  const onBgClickRef = useRef(onMapBackgroundClick);
-  onBgClickRef.current = onMapBackgroundClick;
+  const onDismissRef = useRef(onMapMoveDismiss);
+  onDismissRef.current = onMapMoveDismiss;
 
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState('');
@@ -60,9 +55,12 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    const initialStyle = getMapStyleOption(mapStyleId).style;
+    appliedStyleRef.current = mapStyleId;
+
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: MAP_STYLE,
+      style: initialStyle,
       center: [-117.8265, 33.6846],
       zoom: 10.5,
       attributionControl: { compact: true },
@@ -74,10 +72,21 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
       setMapReady(true);
     });
 
+    // Dismiss clinic popover card anytime the user starts dragging, zooming, or panning the map
+    const handleUserMoveStart = (e: { originalEvent?: Event }) => {
+      if (e.originalEvent) {
+        onDismissRef.current();
+      }
+    };
+    map.on('dragstart', handleUserMoveStart);
+    map.on('zoomstart', handleUserMoveStart);
+    map.on('rotatestart', handleUserMoveStart);
+    map.on('pitchstart', handleUserMoveStart);
+
     map.on('click', (e) => {
       const target = e.originalEvent.target as HTMLElement | null;
       if (target && target.closest('.vet-pin-hitbox')) return;
-      onBgClickRef.current();
+      onDismissRef.current();
     });
 
     mapRef.current = map;
@@ -93,7 +102,16 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
     };
   }, []);
 
-  // Sync markers whenever clinics, route colors, selection, or paint mode changes
+  // Switch map terrain / basemap style live when changed in Settings
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || appliedStyleRef.current === mapStyleId) return;
+    appliedStyleRef.current = mapStyleId;
+    const nextStyle = getMapStyleOption(mapStyleId).style;
+    map.setStyle(nextStyle);
+  }, [mapStyleId]);
+
+  // Sync markers whenever clinics, route colors, or selection changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -107,7 +125,6 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
       activeIds.add(clinic.clinic_id);
       const hex = routeColorMap.get(clinic.route_group_id) || UNASSIGNED_ROUTE_COLOR;
       const isSelected = clinic.clinic_id === selectedClinicId;
-      const recency = getInvoiceRecency(clinic.last_invoice_date);
 
       let marker = markersRef.current.get(clinic.clinic_id);
       const buildPinInner = (el: HTMLElement) => {
@@ -118,11 +135,10 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
                 ? `<span style="position:absolute;width:36px;height:36px;border-radius:9999px;background:${hex};opacity:0.28;pointer-events:none;"></span>`
                 : ''
             }
-            <svg width="26" height="26" viewBox="0 0 28 28" fill="none" style="filter:drop-shadow(0 2px 4px rgba(15,23,42,0.32));">
+            <svg width="26" height="26" viewBox="0 0 28 28" fill="none" style="filter:drop-shadow(0 2px 4px rgba(15,23,42,0.34));">
               <circle cx="14" cy="14" r="10.5" fill="${hex}" stroke="#FFFFFF" stroke-width="${isSelected ? 3.2 : 2.5}" />
               <circle cx="14" cy="14" r="3.4" fill="#FFFFFF" fill-opacity="0.92" />
             </svg>
-            <span style="position:absolute;right:7px;bottom:7px;width:9px;height:9px;border-radius:9999px;background:${recency.dotColor};border:1.8px solid #FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.22);"></span>
           </div>
         `;
         el.style.zIndex = isSelected ? '30' : '10';
@@ -160,7 +176,6 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
       }
     }
 
-    // Remove filtered-out markers
     for (const [id, marker] of markersRef.current.entries()) {
       if (!activeIds.has(id)) {
         marker.remove();
@@ -168,12 +183,11 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
       }
     }
 
-    // Fit map bounds once on initial data load
     if (!hasAutoFitRef.current && activeIds.size > 0) {
       hasAutoFitRef.current = true;
       fitAllVisiblePins();
     }
-  }, [clinics, displayCoords, routeColorMap, selectedClinicId, paintMode, paintColorId]);
+  }, [clinics, displayCoords, routeColorMap, selectedClinicId]);
 
   const fitAllVisiblePins = () => {
     const map = mapRef.current;
@@ -195,13 +209,13 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
       bounds.extend([pt.lng, pt.lat]);
     }
     map.fitBounds(bounds, {
-      padding: { top: 140, bottom: 90, left: 60, right: drawerOpen ? 500 : 60 },
+      padding: { top: 120, bottom: 90, left: 60, right: 60 },
       maxZoom: 14,
       duration: 700,
     });
   };
 
-  // Fly smoothly to search/directory selection with iPad Landscape offset so pin stays visible beside drawer
+  // Fly smoothly to search/directory selection (programmatic flyTo has no originalEvent so card stays open)
   useEffect(() => {
     if (!flyToTarget || !mapRef.current) return;
     const coords = displayCoords.get(flyToTarget.clinicId);
@@ -263,26 +277,19 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
 
   return (
     <div className="relative z-0 isolate h-full w-full">
-      <div
-        ref={containerRef}
-        className={`h-full w-full ${paintMode ? 'cursor-crosshair' : ''}`}
-      />
+      <div ref={containerRef} className="h-full w-full" />
 
       {!mapReady && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-100/70 backdrop-blur-[2px]">
           <div className="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3 text-xs font-semibold text-slate-700 shadow-float">
             <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
-            Loading Territory Vector Map…
+            Loading Territory Map…
           </div>
         </div>
       )}
 
       {/* Map Utility Buttons (My GPS + Fit All) positioned cleanly above MapLibre Zoom controls */}
-      <div
-        className={`absolute bottom-[156px] z-10 flex flex-col gap-2 transition-all duration-200 ${
-          drawerOpen ? 'right-3 md:right-[476px]' : 'right-2.5'
-        }`}
-      >
+      <div className="absolute bottom-[156px] right-2.5 z-10 flex flex-col gap-2">
         <button
           type="button"
           onClick={handleLocateGps}
@@ -309,7 +316,7 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
       </div>
 
       {gpsError && (
-        <div className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2 rounded-xl bg-slate-900/90 px-4 py-2 text-xs font-medium text-white shadow-lg">
+        <div className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2 rounded-xl bg-slate-900/95 px-4 py-2 text-xs font-medium text-white shadow-lg">
           {gpsError}
         </div>
       )}

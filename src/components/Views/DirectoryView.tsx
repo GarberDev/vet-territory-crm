@@ -17,14 +17,14 @@ import {
   RouteGroup,
   UNASSIGNED_ROUTE_COLOR,
 } from '../../types';
-import { copyText, getInvoiceRecency, RecencyTier } from '../../lib/formatters';
+import { copyText } from '../../lib/formatters';
 
 interface DirectoryViewProps {
   clinics: Clinic[];
   contacts: Contact[];
   emails: ClinicEmail[];
   routeGroups: RouteGroup[];
-  erpDataAsOf: string;
+  cognosDataAsOf: string;
   onClose: () => void;
   onSelectClinic: (clinic: Clinic) => void;
   onFlyToClinic: (clinic: Clinic) => void;
@@ -35,7 +35,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
   contacts,
   emails,
   routeGroups,
-  erpDataAsOf,
+  cognosDataAsOf,
   onClose,
   onSelectClinic,
   onFlyToClinic,
@@ -46,7 +46,6 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
   const [isrFilter, setIsrFilter] = useState('ALL');
   const [groupFilter, setGroupFilter] = useState('ALL');
   const [classFilter, setClassFilter] = useState('ALL');
-  const [recencyFilter, setRecencyFilter] = useState<'ALL' | RecencyTier>('ALL');
   const [onlyMclub, setOnlyMclub] = useState(false);
   const [onlyVectra, setOnlyVectra] = useState(false);
   const [onlyProheart, setOnlyProheart] = useState(false);
@@ -106,7 +105,6 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
       if (isrFilter !== 'ALL' && c.salesman_2_name !== isrFilter) return false;
       if (groupFilter !== 'ALL' && c.parent_name !== groupFilter) return false;
       if (classFilter !== 'ALL' && c.customer_class_desc !== classFilter) return false;
-      if (recencyFilter !== 'ALL' && getInvoiceRecency(c.last_invoice_date).tier !== recencyFilter) return false;
       if (onlyMclub && (!c.mclub_flag || c.mclub_flag.toUpperCase() === 'N')) return false;
       if (onlyVectra && c.vectra_customer !== 'Y') return false;
       if (onlyProheart && c.proheart_customer !== 'Y') return false;
@@ -134,7 +132,6 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
     isrFilter,
     groupFilter,
     classFilter,
-    recencyFilter,
     onlyMclub,
     onlyVectra,
     onlyProheart,
@@ -174,7 +171,6 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
     setIsrFilter('ALL');
     setGroupFilter('ALL');
     setClassFilter('ALL');
-    setRecencyFilter('ALL');
     setOnlyMclub(false);
     setOnlyVectra(false);
     setOnlyProheart(false);
@@ -198,8 +194,8 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               <h1 className="text-base font-bold text-slate-900">
                 Territory CRM Directory ({filtered.length} / {clinics.length})
               </h1>
-              {erpDataAsOf && (
-                <p className="text-[11px] text-slate-500">ERP Data as of: {erpDataAsOf}</p>
+              {cognosDataAsOf && (
+                <p className="text-[11px] text-slate-500">Cognos Import Data as of: {cognosDataAsOf}</p>
               )}
             </div>
           </div>
@@ -222,7 +218,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
           </button>
         </div>
 
-        {/* Faceted Filters */}
+        {/* Faceted Filters (Last Invoice removed) */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[210px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -300,17 +296,6 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               </option>
             ))}
           </select>
-
-          <select
-            value={recencyFilter}
-            onChange={(e) => setRecencyFilter(e.target.value as 'ALL' | RecencyTier)}
-            className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
-          >
-            <option value="ALL">Any Invoice Recency</option>
-            <option value="green">&lt; 30 Days (Green)</option>
-            <option value="amber">30–60 Days (Amber)</option>
-            <option value="red">&gt; 60 Days / Blank (Red)</option>
-          </select>
         </div>
 
         {/* Boolean Adoption Toggles */}
@@ -352,16 +337,15 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
       <div className="flex-1 overflow-auto p-4 crm-scroll">
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3">Clinic / ERP #</th>
+                  <th className="px-4 py-3">Clinic / Account #</th>
                   <th className="px-3 py-3">Route</th>
                   <th className="px-3 py-3">City</th>
-                  <th className="px-3 py-3">Buying Group & Class</th>
+                  <th className="px-3 py-3">Buying Group &amp; Class</th>
                   <th className="px-3 py-3">ISR</th>
                   <th className="px-3 py-3">Flags</th>
-                  <th className="px-3 py-3">Last Invoice</th>
                   <th className="px-3 py-3">Promo Emails</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
@@ -369,14 +353,13 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-6 py-12 text-center text-sm text-slate-500">
+                    <td colSpan={8} className="px-6 py-12 text-center text-sm text-slate-500">
                       No clinics match the active filters.
                     </td>
                   </tr>
                 ) : (
                   filtered.map((c) => {
                     const rg = routeMap.get(c.route_group_id);
-                    const recency = getInvoiceRecency(c.last_invoice_date);
                     const promoCount = (emailsByClinic.get(c.clinic_id) || []).filter(
                       (em) => em.include_in_promos
                     ).length;
@@ -439,13 +422,6 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                               </span>
                             )}
                           </div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${recency.badgeClass}`}
-                          >
-                            {recency.label}
-                          </span>
                         </td>
                         <td className="px-3 py-3 font-semibold text-slate-700">{promoCount}</td>
                         <td className="px-3 py-3 text-right">

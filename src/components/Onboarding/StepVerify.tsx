@@ -188,7 +188,7 @@ export const StepVerify: React.FC<StepVerifyProps> = ({
             Connected{checks.spreadsheetName ? ` to “${checks.spreadsheetName}”` : ''}!
           </p>
           <p className="mt-1 text-xs text-emerald-800">
-            All 7 schema tabs verified ({REQUIRED_TABS.join(', ')}). Tap Next to upload your ERP .xlsx file or launch the map right away.
+            All 7 schema tabs verified ({REQUIRED_TABS.join(', ')}). Tap Next to upload your Cognos Import .xlsx file or launch the map right away.
           </p>
         </div>
       )}

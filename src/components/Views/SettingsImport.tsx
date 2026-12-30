@@ -4,7 +4,7 @@ import {
   FileSpreadsheet,
   Paintbrush,
   Palette,
-  Mail,
+  Map as MapIcon,
   Link2,
   Check,
   LogOut,
@@ -18,24 +18,26 @@ import {
   RouteGroup,
   UserSession,
 } from '../../types';
+import { MAP_STYLES, MapStyleId } from '../../lib/mapStyles';
 import { ErpImportPanel } from '../Onboarding/ErpImportPanel';
 
-type SettingsTab = 'import' | 'city_painter' | 'routes' | 'email_config' | 'account';
+type SettingsTab = 'import' | 'map_style' | 'city_painter' | 'routes' | 'account';
 
 interface SettingsImportProps {
   session: UserSession;
   clinics: Clinic[];
   routeGroups: RouteGroup[];
   config: CrmConfig;
+  mapStyleId: MapStyleId;
   onClose: () => void;
-  onErpImport: (result: {
+  onChangeMapStyle: (styleId: MapStyleId) => void;
+  onCognosImport: (result: {
     clinics: Clinic[];
     emails: ClinicEmail[];
     erpDataAsOf: string;
   }) => Promise<void>;
   onBulkAssignRoute: (clinicIds: string[], routeGroupId: string) => Promise<void>;
   onSaveRouteGroup: (group: RouteGroup) => Promise<void>;
-  onSaveConfig: (entries: CrmConfig) => Promise<void>;
   onLaunchWizard: () => void;
   onSignOut: (wipeCache: boolean) => void;
 }
@@ -45,11 +47,12 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
   clinics,
   routeGroups,
   config,
+  mapStyleId,
   onClose,
-  onErpImport,
+  onChangeMapStyle,
+  onCognosImport,
   onBulkAssignRoute,
   onSaveRouteGroup,
-  onSaveConfig,
   onLaunchWizard,
   onSignOut,
 }) => {
@@ -65,13 +68,6 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
   const [groupDrafts, setGroupDrafts] = useState<RouteGroup[]>(routeGroups);
   const [savingGroups, setSavingGroups] = useState(false);
   const [groupSaved, setGroupSaved] = useState(false);
-
-  // Email / Config state
-  const [repName, setRepName] = useState(config.rep_name || session.userName || '');
-  const [promoContext, setPromoContext] = useState(config.promo_context || '');
-  const [emailSignature, setEmailSignature] = useState(config.email_signature || '');
-  const [savingConfig, setSavingConfig] = useState(false);
-  const [configSaved, setConfigSaved] = useState(false);
 
   // Sign out cache toggle
   const [wipeCacheOnSignOut, setWipeCacheOnSignOut] = useState(false);
@@ -133,30 +129,15 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
     }
   };
 
-  const handleSaveConfigForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingConfig(true);
-    setConfigSaved(false);
-    try {
-      await onSaveConfig({
-        rep_name: repName.trim(),
-        promo_context: promoContext.trim(),
-        email_signature: emailSignature.trim(),
-      });
-      setConfigSaved(true);
-      setTimeout(() => setConfigSaved(false), 2200);
-    } finally {
-      setSavingConfig(false);
-    }
-  };
-
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/45 p-3 sm:p-6 backdrop-blur-[2px]">
       <div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Settings, ERP Import & Territory Tools</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              Settings, Map Style &amp; Cognos Import
+            </h2>
             <p className="text-xs text-slate-500">
               {session.authMethod === 'demo'
                 ? 'Running in Local Demo Sandbox — connect your private Google Sheet anytime'
@@ -173,13 +154,13 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
           </button>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs (AI & Signature removed; Map Style / Terrain added; ERP -> Cognos Import) */}
         <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 bg-slate-50 px-4 py-2.5 no-scrollbar">
           {[
-            { id: 'import' as SettingsTab, label: 'ERP .xlsx Import', icon: FileSpreadsheet },
+            { id: 'import' as SettingsTab, label: 'Cognos Import', icon: FileSpreadsheet },
+            { id: 'map_style' as SettingsTab, label: 'Map Terrain', icon: MapIcon },
             { id: 'city_painter' as SettingsTab, label: 'Bulk City Painter', icon: Paintbrush },
             { id: 'routes' as SettingsTab, label: 'Route Names', icon: Palette },
-            { id: 'email_config' as SettingsTab, label: 'AI & Signature', icon: Mail },
             { id: 'account' as SettingsTab, label: 'Sheet & Account', icon: Link2 },
           ].map((item) => {
             const Icon = item.icon;
@@ -208,8 +189,10 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
             <div className="space-y-4">
               <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Current ERP Data as of:{' '}
-                  <strong className="text-slate-900">{config.erp_data_as_of || 'Not imported yet'}</strong>
+                  Current Cognos Import Data as of:{' '}
+                  <strong className="text-slate-900">
+                    {config.erp_data_as_of || 'Not imported yet'}
+                  </strong>
                 </span>
                 <span>
                   Active Clinics: <strong className="text-slate-900">{clinics.length}</strong>
@@ -217,8 +200,61 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
               </div>
               <ErpImportPanel
                 existingClinics={clinics}
-                onImportComplete={onErpImport}
+                onImportComplete={onCognosImport}
               />
+            </div>
+          )}
+
+          {tab === 'map_style' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Map Style &amp; Terrain</h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Choose the map terrain and visual style you prefer. Changes apply immediately and save automatically.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {MAP_STYLES.map((styleOpt) => {
+                  const selected = mapStyleId === styleOpt.id;
+                  return (
+                    <button
+                      key={styleOpt.id}
+                      type="button"
+                      onClick={() => onChangeMapStyle(styleOpt.id)}
+                      className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all active:scale-[0.98] ${
+                        selected
+                          ? 'border-teal-600 ring-2 ring-teal-500/30 bg-teal-50/40 shadow-sm'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                      }`}
+                    >
+                      <div
+                        className="relative h-24 w-full flex items-center justify-center"
+                        style={{ background: styleOpt.previewGradient }}
+                      >
+                        {/* Decorative stylized route pins */}
+                        <div className="flex items-center gap-3">
+                          <span className="h-4 w-4 rounded-full bg-blue-600 ring-2 ring-white shadow" />
+                          <span className="h-5 w-5 rounded-full bg-teal-600 ring-2 ring-white shadow -translate-y-2" />
+                          <span className="h-4 w-4 rounded-full bg-rose-600 ring-2 ring-white shadow translate-y-1" />
+                        </div>
+                        {selected && (
+                          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-teal-700 px-2.5 py-0.5 text-[10px] font-bold text-white shadow">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3.5">
+                        <div className="text-sm font-bold text-slate-900">{styleOpt.name}</div>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                          {styleOpt.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -292,7 +328,7 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Customize Route Group Names & Colors</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Customize Route Group Names &amp; Colors</h3>
                   <p className="text-xs text-slate-500">
                     Rename routes to match your driving days or regions (e.g. &ldquo;Mon — North County&rdquo;).
                   </p>
@@ -338,63 +374,6 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
                 ))}
               </div>
             </div>
-          )}
-
-          {tab === 'email_config' && (
-            <form onSubmit={handleSaveConfigForm} className="space-y-4">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">AI Email Composer & Signature Settings</h3>
-                <p className="text-xs text-slate-500">
-                  Saved to your Google Sheet <code className="font-mono">Config</code> tab and injected into every AI Email Draft.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Rep Name</label>
-                <input
-                  type="text"
-                  value={repName}
-                  onChange={(e) => setRepName(e.target.value)}
-                  placeholder="Justin Garber"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Current Monthly Promo Context
-                </label>
-                <textarea
-                  rows={3}
-                  value={promoContext}
-                  onChange={(e) => setPromoContext(e.target.value)}
-                  placeholder="e.g. Q4 Vectra 3D & ProHeart 12 buy-in rebate specials…"
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Email Signature
-                </label>
-                <textarea
-                  rows={3}
-                  value={emailSignature}
-                  onChange={(e) => setEmailSignature(e.target.value)}
-                  placeholder={'Best,\nJustin Garber\nTerritory Sales Rep | (555) 123-4567'}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={savingConfig}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-              >
-                <Check className="h-4 w-4" />
-                {configSaved ? 'Saved to Config Tab!' : savingConfig ? 'Saving…' : 'Save Email Config'}
-              </button>
-            </form>
           )}
 
           {tab === 'account' && (

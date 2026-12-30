@@ -90,7 +90,7 @@ export const ErpImportPanel: React.FC<ErpImportPanelProps> = ({
         erpDataAsOf: summary.erpDataAsOf,
       });
       setSyncMessage(
-        `Synced ${finalClinics.length} clinics (ERP Data as of ${summary.erpDataAsOf}) safely without overwriting locked nicknames, route colors, or notes.`
+        `Synced ${finalClinics.length} clinics (Cognos Import Data as of ${summary.erpDataAsOf}) safely without overwriting locked nicknames, route colors, or notes.`
       );
       setSummary(null);
       setGeoProgress(null);
@@ -163,7 +163,7 @@ export const ErpImportPanel: React.FC<ErpImportPanelProps> = ({
               <div>
                 <p className="text-sm font-semibold text-slate-900">{fileName}</p>
                 <p className="text-xs text-slate-500">
-                  ERP Data as of:{' '}
+                  Cognos Import Data as of:{' '}
                   <span className="font-semibold text-slate-700">{summary.erpDataAsOf}</span> ·{' '}
                   {summary.rawRowCount} Excel rows parsed
                 </p>
@@ -281,7 +281,7 @@ export const ErpImportPanel: React.FC<ErpImportPanelProps> = ({
               }`}
             >
               {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              {summary.stats.needsGeocoding > 0 ? 'Sync Now (Geocode Later)' : 'Sync ERP Update to Sheet'}
+              {summary.stats.needsGeocoding > 0 ? 'Sync Now (Geocode Later)' : 'Sync Cognos Import to Sheet'}
             </button>
           </div>
         </div>

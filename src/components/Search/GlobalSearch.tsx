@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { Search, X, MapPin, User, Mail } from 'lucide-react';
 import { Clinic, ClinicEmail, Contact, RouteGroup, UNASSIGNED_ROUTE_COLOR } from '../../types';
-import { getInvoiceRecency } from '../../lib/formatters';
 
 interface GlobalSearchProps {
   clinics: Clinic[];
@@ -105,7 +104,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
   }, [query, clinics, contactsByClinic, emailsByClinic]);
 
   return (
-    <div ref={wrapRef} className="relative w-full sm:w-80 md:w-96">
+    <div ref={wrapRef} className="relative w-full sm:w-72 md:w-80">
       <div className="flex min-h-[44px] items-center gap-2 rounded-2xl bg-white/95 px-3.5 shadow-float border border-slate-200/85 backdrop-blur-md focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20">
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
         <input
@@ -116,7 +115,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
             setQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder="Search clinic, DBA, #, city, POC, email…"
+          placeholder="Search clinic, DBA, #, city, POC…"
           className="w-full bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
         />
         {query && (
@@ -144,7 +143,6 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
             results.map(({ clinic, matchHint }) => {
               const rg = routeMap.get(clinic.route_group_id);
               const color = rg?.hex_color || UNASSIGNED_ROUTE_COLOR;
-              const recency = getInvoiceRecency(clinic.last_invoice_date);
               return (
                 <button
                   key={clinic.clinic_id}
@@ -174,14 +172,14 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
                         <MapPin className="h-3 w-3" />
                         {clinic.city}{clinic.state ? `, ${clinic.state}` : ''}
                       </span>
+                      {rg && (
+                        <span className="font-semibold text-slate-600">{rg.name}</span>
+                      )}
                       {clinic.parent_name && (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">
                           {clinic.parent_name}
                         </span>
                       )}
-                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${recency.badgeClass}`}>
-                        {recency.label}
-                      </span>
                     </div>
                     {matchHint && (
                       <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700">

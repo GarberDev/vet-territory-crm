@@ -25,6 +25,12 @@ import {
 } from './lib/sheetsApi';
 import { createDemoBootstrapData } from './lib/demoData';
 import { getTodayIso, makeId } from './lib/formatters';
+import {
+  loadSavedMapStyle,
+  MAP_STYLES,
+  MapStyleId,
+  saveMapStyle,
+} from './lib/mapStyles';
 import { AuthGate, SignedInIdentity } from './components/Auth/AuthGate';
 import { OnboardingWizard } from './components/Onboarding/OnboardingWizard';
 import { TerritoryMap } from './components/Map/TerritoryMap';
@@ -46,21 +52,18 @@ const EMPTY_DATA: BootstrapData = {
 };
 
 export function App() {
-  // Auth & Setup State Machine: unauthenticated -> onboarding -> verifying -> ready
   const [authState, setAuthState] = useState<AuthState>('unauthenticated');
   const [pendingIdentity, setPendingIdentity] = useState<SignedInIdentity | null>(null);
   const [session, setSession] = useState<UserSession | null>(null);
   const [verifyError, setVerifyError] = useState('');
 
-  // Core CRM state (cached per-user in localStorage, synced with Google Sheets)
   const [data, setData] = useState<BootstrapData>(EMPTY_DATA);
   const [syncing, setSyncing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Map & Navigation UI state
   const [activeRouteFilter, setActiveRouteFilter] = useState<string | null>(null);
-  const [paintMode, setPaintMode] = useState(false);
-  const [paintColorId, setPaintColorId] = useState<string>(DEFAULT_ROUTE_GROUPS[0].route_group_id);
+  const [mapStyleId, setMapStyleId] = useState<MapStyleId>(() => loadSavedMapStyle());
   const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [flyToTarget, setFlyToTarget] = useState<{ clinicId: string; timestamp: number } | null>(null);
@@ -90,7 +93,15 @@ export function App() {
     [session]
   );
 
-  // Background refresh from Google Sheets
+  // Sync saved map_style from Google Sheet Config if present
+  const applyConfigMapStyle = useCallback((cfg?: CrmConfig) => {
+    const remoteStyle = cfg?.map_style;
+    if (remoteStyle && MAP_STYLES.some((s) => s.id === remoteStyle)) {
+      setMapStyleId(remoteStyle as MapStyleId);
+      saveMapStyle(remoteStyle as MapStyleId);
+    }
+  }, []);
+
   const refreshFromBackend = useCallback(
     async (activeSession: UserSession, isInitialVerify = false) => {
       const client = new SheetsClient(activeSession);
@@ -108,6 +119,7 @@ export function App() {
         if (resp.ok && resp.data) {
           saveCachedData(activeSession.userEmail, resp.data);
           setData(resp.data);
+          applyConfigMapStyle(resp.data.config);
           if (isInitialVerify) setAuthState('ready');
         } else if (isInitialVerify) {
           setVerifyError(resp.error || 'Could not verify Google Sheet connection.');
@@ -119,10 +131,9 @@ export function App() {
         setSyncing(false);
       }
     },
-    [showToast]
+    [applyConfigMapStyle, showToast]
   );
 
-  // Restore saved session on initial page load (instant <100ms cache render + background sync)
   useEffect(() => {
     const activeEmail = getActiveEmail();
     if (!activeEmail) return;
@@ -133,20 +144,19 @@ export function App() {
     const cached = loadCachedData(saved.userEmail);
     if (cached) {
       setData(cached);
+      applyConfigMapStyle(cached.config);
       setAuthState('ready');
       refreshFromBackend(saved, false);
     } else {
       setAuthState('verifying');
       refreshFromBackend(saved, true);
     }
-  }, [refreshFromBackend]);
+  }, [applyConfigMapStyle, refreshFromBackend]);
 
-  // AuthGate handlers
   const handleSignedIn = (identity: SignedInIdentity) => {
     setVerifyError('');
     setPendingIdentity(identity);
 
-    // If user used quick direct Web App URL + Token
     if (identity.quickConnect) {
       const newSession: UserSession = {
         userEmail: identity.email,
@@ -165,7 +175,6 @@ export function App() {
       return;
     }
 
-    // Check if this user already has a saved Sheet session on this iPad
     const existing = loadUserSession(identity.email);
     if (existing && existing.webAppUrl && existing.apiToken) {
       const refreshedSession: UserSession = {
@@ -178,6 +187,7 @@ export function App() {
       const cached = loadCachedData(refreshedSession.userEmail);
       if (cached) {
         setData(cached);
+        applyConfigMapStyle(cached.config);
         setAuthState('ready');
         refreshFromBackend(refreshedSession, false);
       } else {
@@ -187,7 +197,6 @@ export function App() {
       return;
     }
 
-    // New user on this device -> launch 5-step Guided Onboarding Wizard
     setAuthState('onboarding');
   };
 
@@ -234,7 +243,6 @@ export function App() {
     setAuthState('unauthenticated');
   };
 
-  // Filtered clinics for the map
   const visibleClinics = useMemo(() => {
     if (activeRouteFilter === null) return data.clinics;
     if (activeRouteFilter === 'UNASSIGNED') {
@@ -268,7 +276,6 @@ export function App() {
     [data.notes, selectedClinicId]
   );
 
-  // CRM Mutation Handlers (Optimistic local update + Google Sheet sync)
   const handleUpdateClinic = async (patch: Partial<Clinic> & { clinic_id: string }) => {
     commitData((prev) => ({
       ...prev,
@@ -297,24 +304,14 @@ export function App() {
   };
 
   const handlePinClick = (clinic: Clinic) => {
-    if (paintMode) {
-      handleUpdateClinic({
-        clinic_id: clinic.clinic_id,
-        route_group_id: paintColorId,
-      });
-      const rgName =
-        data.routeGroups.find((rg) => rg.route_group_id === paintColorId)?.name || 'Unassigned';
-      showToast(`${clinic.nickname} → ${rgName}`);
-      return;
-    }
     setSelectedClinicId(clinic.clinic_id);
+    setDrawerOpen(false);
   };
 
-  const handleSelectClinicAndFly = (clinic: Clinic, openDrawerImmediately = true) => {
+  const handleSelectClinicAndFly = (clinic: Clinic, openFullCrm = false) => {
     setDirectoryOpen(false);
     setSelectedClinicId(clinic.clinic_id);
-    if (openDrawerImmediately) setDrawerOpen(true);
-    // Clear route filter if clinic isn't in current filter so pin is visible
+    setDrawerOpen(openFullCrm);
     if (
       activeRouteFilter !== null &&
       ((activeRouteFilter === 'UNASSIGNED' && clinic.route_group_id) ||
@@ -323,6 +320,18 @@ export function App() {
       setActiveRouteFilter(null);
     }
     setFlyToTarget({ clinicId: clinic.clinic_id, timestamp: Date.now() });
+  };
+
+  const handleChangeMapStyle = (nextStyle: MapStyleId) => {
+    setMapStyleId(nextStyle);
+    saveMapStyle(nextStyle);
+    commitData((prev) => ({
+      ...prev,
+      config: { ...prev.config, map_style: nextStyle },
+    }));
+    sheetsClient?.saveConfig({ map_style: nextStyle });
+    const label = MAP_STYLES.find((s) => s.id === nextStyle)?.name || nextStyle;
+    showToast(`Map style set to ${label}`);
   };
 
   const handleUpsertContact = async (contact: Contact) => {
@@ -459,16 +468,7 @@ export function App() {
     await sheetsClient?.upsertRouteGroup(group);
   };
 
-  const handleSaveConfig = async (entries: CrmConfig) => {
-    commitData((prev) => ({
-      ...prev,
-      config: { ...prev.config, ...entries },
-    }));
-    const resp = await sheetsClient?.saveConfig(entries);
-    if (resp && !resp.ok) showToast(resp.error || 'Failed to save config.');
-  };
-
-  const handleErpImport = async (result: {
+  const handleCognosImport = async (result: {
     clinics: Clinic[];
     emails: ClinicEmail[];
     erpDataAsOf: string;
@@ -483,7 +483,6 @@ export function App() {
       throw new Error(syncResp.error || 'Google Sheet sync failed.');
     }
 
-    // Merge into local state immediately
     commitData((prev) => {
       const clinicMap = new Map(prev.clinics.map((c) => [c.clinic_id, c]));
       for (const c of result.clinics) {
@@ -517,10 +516,9 @@ export function App() {
     if (!sheetsClient.isDemo && session) {
       refreshFromBackend(session, false);
     }
-    showToast(`Imported ${result.clinics.length} clinics!`);
+    showToast(`Cognos Import synced ${result.clinics.length} clinics!`);
   };
 
-  // === Auth & Onboarding State Machine Rendering ===
   if (authState === 'unauthenticated') {
     return (
       <AuthGate
@@ -571,19 +569,16 @@ export function App() {
     );
   }
 
-  // === Ready State: Full-Screen 100dvh Map Homepage ===
   return (
     <main className="relative h-[100dvh] w-screen overflow-hidden bg-slate-100">
       <TerritoryMap
         clinics={visibleClinics}
         routeGroups={data.routeGroups}
         selectedClinicId={selectedClinicId}
-        drawerOpen={false}
-        paintMode={paintMode}
-        paintColorId={paintColorId}
+        mapStyleId={mapStyleId}
         flyToTarget={flyToTarget}
         onPinClick={handlePinClick}
-        onMapBackgroundClick={() => {
+        onMapMoveDismiss={() => {
           if (!drawerOpen) setSelectedClinicId(null);
         }}
       />
@@ -595,24 +590,10 @@ export function App() {
         routeGroups={data.routeGroups}
         activeRouteFilter={activeRouteFilter}
         todaySchedule={todaySchedule}
-        erpDataAsOf={data.config.erp_data_as_of || ''}
+        cognosDataAsOf={data.config.erp_data_as_of || ''}
         isDemo={session?.authMethod === 'demo'}
         syncing={syncing}
-        paintMode={paintMode}
-        paintColorId={paintColorId}
-        drawerOpen={false}
         onSelectRouteFilter={setActiveRouteFilter}
-        onTogglePaintMode={() => {
-          setPaintMode((v) => {
-            const next = !v;
-            if (next) {
-              setSelectedClinicId(null);
-              setDrawerOpen(false);
-            }
-            return next;
-          });
-        }}
-        onSelectPaintColor={setPaintColorId}
         onSelectClinicFromSearch={(clinic) => handleSelectClinicAndFly(clinic, false)}
         onOpenDirectory={() => setDirectoryOpen(true)}
         onOpenCalendar={() => setCalendarOpen(true)}
@@ -620,8 +601,8 @@ export function App() {
         onRefresh={() => session && refreshFromBackend(session, false)}
       />
 
-      {/* Tap-a-Pin Popover Card (shown when a pin is tapped and Full CRM isn't open) */}
-      {selectedClinic && !drawerOpen && !paintMode && (
+      {/* Tap-a-Pin Popover Card (disappears automatically when user moves map) */}
+      {selectedClinic && !drawerOpen && (
         <PinPopover
           clinic={selectedClinic}
           primaryContact={
@@ -631,7 +612,6 @@ export function App() {
             selectedEmails.find((e) => e.is_primary) || selectedEmails[0]
           }
           routeGroups={data.routeGroups}
-          onClose={() => setSelectedClinicId(null)}
           onOpenFullCrm={() => setDrawerOpen(true)}
           onUpdateClinic={handleUpdateClinic}
           onQuickAddNote={handleAddNote}
@@ -640,15 +620,13 @@ export function App() {
       )}
 
       {/* Full-Screen Clinic CRM View (Map completely hidden, focused on Call & Visit Log) */}
-      {selectedClinic && drawerOpen && sheetsClient && (
+      {selectedClinic && drawerOpen && (
         <ClinicDrawer
           clinic={selectedClinic}
           contacts={selectedContacts}
           emails={selectedEmails}
           notes={selectedNotes}
           routeGroups={data.routeGroups}
-          config={data.config}
-          sheetsClient={sheetsClient}
           onClose={() => setDrawerOpen(false)}
           onUpdateClinic={handleUpdateClinic}
           onUpsertContact={handleUpsertContact}
@@ -667,7 +645,7 @@ export function App() {
           contacts={data.contacts}
           emails={data.emails}
           routeGroups={data.routeGroups}
-          erpDataAsOf={data.config.erp_data_as_of || ''}
+          cognosDataAsOf={data.config.erp_data_as_of || ''}
           onClose={() => setDirectoryOpen(false)}
           onSelectClinic={(c) => handleSelectClinicAndFly(c, true)}
           onFlyToClinic={(c) => handleSelectClinicAndFly(c, false)}
@@ -684,18 +662,19 @@ export function App() {
         />
       )}
 
-      {/* Settings, ERP Importer & Bulk City Painter Modal */}
+      {/* Settings, Map Style & Cognos Import Modal */}
       {settingsOpen && session && (
         <SettingsImport
           session={session}
           clinics={data.clinics}
           routeGroups={data.routeGroups}
           config={data.config}
+          mapStyleId={mapStyleId}
           onClose={() => setSettingsOpen(false)}
-          onErpImport={handleErpImport}
+          onChangeMapStyle={handleChangeMapStyle}
+          onCognosImport={handleCognosImport}
           onBulkAssignRoute={handleBulkAssignRoute}
           onSaveRouteGroup={handleSaveRouteGroup}
-          onSaveConfig={handleSaveConfig}
           onLaunchWizard={() => {
             setSettingsOpen(false);
             setPendingIdentity({
