@@ -711,7 +711,7 @@ export function App() {
 
       {/* Subtle Bottom Toast Notification */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-slate-900/92 px-4 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+        <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
           {toast}
         </div>
       )}

@@ -27,7 +27,7 @@ export const StepSheetLink: React.FC<StepSheetLinkProps> = ({
           Step 1 — Rep Profile &amp; Private Google Sheet
         </h3>
         <p className="mt-1 text-sm text-slate-600">
-          Every sales rep connects their own private Google Sheet. Once connected, you never manually edit the sheet — the app reads, writes, and accepts future ERP `.xlsx` re-uploads directly.
+          Every sales rep connects their own private Google Sheet. Once connected, you never manually edit the sheet — the app reads, writes, and accepts future ERP <code className="font-mono font-semibold text-slate-800">.xlsx</code> re-uploads directly.
         </p>
       </div>
 
