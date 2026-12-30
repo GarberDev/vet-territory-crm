@@ -12,7 +12,6 @@ import {
 } from '../types';
 
 const ACTIVE_EMAIL_KEY = 'vetcrm:active_email';
-const GOOGLE_CLIENT_ID_KEY = 'vetcrm:google_client_id';
 
 function sessionKey(email: string): string {
   return `vetcrm:session:${email.trim().toLowerCase()}`;
@@ -20,19 +19,6 @@ function sessionKey(email: string): string {
 
 function cacheKey(email: string): string {
   return `vetcrm:cache:${email.trim().toLowerCase()}`;
-}
-
-export function getStoredGoogleClientId(): string {
-  return localStorage.getItem(GOOGLE_CLIENT_ID_KEY) || '';
-}
-
-export function setStoredGoogleClientId(clientId: string): void {
-  const trimmed = clientId.trim();
-  if (trimmed) {
-    localStorage.setItem(GOOGLE_CLIENT_ID_KEY, trimmed);
-  } else {
-    localStorage.removeItem(GOOGLE_CLIENT_ID_KEY);
-  }
 }
 
 export function getActiveEmail(): string | null {

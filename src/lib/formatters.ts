@@ -66,6 +66,34 @@ export function googleMapsUrl(c: Pick<Clinic, 'address_1' | 'address_2' | 'city'
   return '#';
 }
 
+export function carPlayMapsUrl(c: Pick<Clinic, 'address_1' | 'address_2' | 'city' | 'state' | 'zip_code' | 'latitude' | 'longitude'>): string {
+  const addr = buildFullAddress(c);
+  if (addr) {
+    return `https://maps.apple.com/?daddr=${encodeURIComponent(addr)}&dirflg=d`;
+  }
+  if (c.latitude != null && c.longitude != null) {
+    return `https://maps.apple.com/?daddr=${c.latitude},${c.longitude}&dirflg=d`;
+  }
+  return '#';
+}
+
+/**
+ * Formats clinic core details (Name, Account #, ISR, Address, Phone, Email)
+ * into clean plain text suitable for pasting into texts, emails, or notes.
+ */
+export function formatClinicShareText(clinic: Clinic, primaryEmail?: string): string {
+  const addr = buildFullAddress(clinic);
+  const lines: string[] = [
+    clinic.nickname || clinic.ship_to_name || clinic.bill_to_name,
+    `Account #: ${clinic.customer_no || '—'}`,
+    `ISR: ${clinic.salesman_2_name || '—'}`,
+    `Address: ${addr || '—'}`,
+    `Phone: ${clinic.phone || '—'}`,
+    `Email: ${primaryEmail || '—'}`,
+  ];
+  return lines.join('\n');
+}
+
 export type RecencyTier = 'green' | 'amber' | 'red';
 
 export interface InvoiceRecencyInfo {

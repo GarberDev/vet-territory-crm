@@ -19,15 +19,13 @@ import { ErpImportPanel } from './ErpImportPanel';
 interface OnboardingWizardProps {
   userEmail: string;
   userName: string;
-  userAvatar?: string;
-  authMethod: 'google' | 'token';
   initialSession?: Partial<UserSession>;
   onComplete: (session: UserSession, initialData: BootstrapData) => void;
   onSignOut: () => void;
 }
 
 const STEPS = [
-  { id: 1, label: 'Sheet Link' },
+  { id: 1, label: 'Profile & Sheet' },
   { id: 2, label: 'Code.gs' },
   { id: 3, label: 'Deploy' },
   { id: 4, label: 'Verify' },
@@ -35,23 +33,26 @@ const STEPS = [
 ];
 
 export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
-  userEmail,
-  userName,
-  userAvatar,
-  authMethod,
+  userEmail: initialEmail,
+  userName: initialName,
   initialSession,
   onComplete,
   onSignOut,
 }) => {
   const [step, setStep] = useState(1);
+  const [repEmail, setRepEmail] = useState(initialEmail || initialSession?.userEmail || '');
+  const [repName, setRepName] = useState(initialName || initialSession?.userName || '');
   const [sheetUrl, setSheetUrl] = useState(initialSession?.sheetUrl || '');
   const [sheetId, setSheetId] = useState(initialSession?.sheetId || '');
   const [apiToken, setApiToken] = useState(initialSession?.apiToken || generateRandomToken(20));
   const [webAppUrl, setWebAppUrl] = useState(initialSession?.webAppUrl || '');
   const [verifiedData, setVerifiedData] = useState<BootstrapData | null>(null);
 
+  const normalizedEmail = repEmail.trim().toLowerCase();
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
+
   const canAdvance = (): boolean => {
-    if (step === 1) return Boolean(sheetId);
+    if (step === 1) return isEmailValid && Boolean(sheetId);
     if (step === 2) return true;
     if (step === 3) return apiToken.trim().length >= 8;
     if (step === 4) return Boolean(verifiedData);
@@ -59,10 +60,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   };
 
   const buildSession = (): UserSession => ({
-    userEmail,
-    userName,
-    userAvatar,
-    authMethod,
+    userEmail: normalizedEmail,
+    userName: repName.trim() || normalizedEmail.split('@')[0],
+    authMethod: 'token',
     sheetId,
     sheetUrl,
     webAppUrl: webAppUrl.trim(),
@@ -126,8 +126,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
               <MapPin className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-slate-900">Guided Google Sheet Setup</h1>
-              <p className="text-xs text-slate-500">Signed in as {userEmail}</p>
+              <h1 className="text-base font-bold text-slate-900">Start Your Territory — Setup Wizard</h1>
+              <p className="text-xs text-slate-500">
+                {normalizedEmail || 'Step-by-step private Google Sheet setup'}
+              </p>
             </div>
           </div>
           <button
@@ -136,7 +138,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
           >
             <LogOut className="h-4 w-4" />
-            Switch User
+            Back to Login
           </button>
         </div>
 
@@ -182,8 +184,14 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
         <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-float">
           {step === 1 && (
             <StepSheetLink
+              repEmail={repEmail}
+              repName={repName}
               sheetUrl={sheetUrl}
-              onChange={(url, id) => {
+              onChangeIdentity={(email, name) => {
+                setRepEmail(email);
+                setRepName(name);
+              }}
+              onChangeSheet={(url, id) => {
                 setSheetUrl(url);
                 setSheetId(id);
               }}
@@ -195,7 +203,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           {step === 3 && (
             <StepDeploy
               apiToken={apiToken}
-              userEmail={userEmail}
+              userEmail={normalizedEmail}
               onChangeToken={(t) => {
                 setApiToken(t);
                 setVerifiedData(null);
@@ -207,7 +215,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             <StepVerify
               webAppUrl={webAppUrl}
               apiToken={apiToken}
-              userEmail={userEmail}
+              userEmail={normalizedEmail}
               verifiedData={verifiedData}
               onChangeUrl={(u) => {
                 setWebAppUrl(u);
@@ -221,10 +229,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             <div className="space-y-5">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Step 5 — Initial ERP Import (Optional) & Launch Map
+                  Step 5 — Initial ERP Import (Optional) &amp; Launch Map
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Upload your Bill-To/Ship-To Customer List (.xlsx) now to populate your map pins, or skip and open the map first.
+                  Upload your Bill-To/Ship-To Customer List (.xlsx) now to populate your map pins, or skip and open the map first. Future ERP updates can always be uploaded inside Settings.
                 </p>
               </div>
               <ErpImportPanel
@@ -263,7 +271,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
               >
                 <Rocket className="h-4 w-4" />
-                Skip for Now & Open Map
+                Skip for Now &amp; Open Map
               </button>
             )}
           </div>

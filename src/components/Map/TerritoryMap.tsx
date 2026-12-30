@@ -211,7 +211,7 @@ export const TerritoryMap: React.FC<TerritoryMapProps> = ({
     mapRef.current.flyTo({
       center: [coords.lng, coords.lat],
       zoom: Math.max(mapRef.current.getZoom(), 13.2),
-      offset: isWide ? [-215, 0] : [0, -140],
+      offset: isWide ? [160, -40] : [0, -140],
       duration: 750,
       essential: true,
     });

@@ -151,7 +151,6 @@ export function App() {
       const newSession: UserSession = {
         userEmail: identity.email,
         userName: identity.name,
-        userAvatar: identity.avatar,
         authMethod: identity.authMethod,
         sheetId: '',
         sheetUrl: identity.quickConnect.sheetUrl || '',
@@ -172,7 +171,6 @@ export function App() {
       const refreshedSession: UserSession = {
         ...existing,
         userName: identity.name || existing.userName,
-        userAvatar: identity.avatar || existing.userAvatar,
         authMethod: identity.authMethod,
       };
       saveUserSession(refreshedSession);
@@ -524,7 +522,21 @@ export function App() {
 
   // === Auth & Onboarding State Machine Rendering ===
   if (authState === 'unauthenticated') {
-    return <AuthGate onSignedIn={handleSignedIn} onStartDemo={handleStartDemo} />;
+    return (
+      <AuthGate
+        onSignedIn={handleSignedIn}
+        onStartOnboarding={(prefillEmail) => {
+          setVerifyError('');
+          setPendingIdentity(
+            prefillEmail
+              ? { email: prefillEmail, name: prefillEmail.split('@')[0], authMethod: 'token' }
+              : null
+          );
+          setAuthState('onboarding');
+        }}
+        onStartDemo={handleStartDemo}
+      />
+    );
   }
 
   if (authState === 'verifying') {
@@ -551,11 +563,6 @@ export function App() {
         <OnboardingWizard
           userEmail={pendingIdentity?.email || session?.userEmail || ''}
           userName={pendingIdentity?.name || session?.userName || ''}
-          userAvatar={pendingIdentity?.avatar || session?.userAvatar}
-          authMethod={
-            pendingIdentity?.authMethod ||
-            (session?.authMethod === 'google' ? 'google' : 'token')
-          }
           initialSession={session || undefined}
           onComplete={handleOnboardingComplete}
           onSignOut={() => handleSignOut(false)}
@@ -571,7 +578,7 @@ export function App() {
         clinics={visibleClinics}
         routeGroups={data.routeGroups}
         selectedClinicId={selectedClinicId}
-        drawerOpen={drawerOpen}
+        drawerOpen={false}
         paintMode={paintMode}
         paintColorId={paintColorId}
         flyToTarget={flyToTarget}
@@ -593,7 +600,7 @@ export function App() {
         syncing={syncing}
         paintMode={paintMode}
         paintColorId={paintColorId}
-        drawerOpen={drawerOpen}
+        drawerOpen={false}
         onSelectRouteFilter={setActiveRouteFilter}
         onTogglePaintMode={() => {
           setPaintMode((v) => {
@@ -606,32 +613,33 @@ export function App() {
           });
         }}
         onSelectPaintColor={setPaintColorId}
-        onSelectClinicFromSearch={(clinic) => handleSelectClinicAndFly(clinic, true)}
+        onSelectClinicFromSearch={(clinic) => handleSelectClinicAndFly(clinic, false)}
         onOpenDirectory={() => setDirectoryOpen(true)}
         onOpenCalendar={() => setCalendarOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onRefresh={() => session && refreshFromBackend(session, false)}
       />
 
-      {/* Tap-a-Pin Popover Card (shown when a pin is tapped and drawer isn't open) */}
+      {/* Tap-a-Pin Popover Card (shown when a pin is tapped and Full CRM isn't open) */}
       {selectedClinic && !drawerOpen && !paintMode && (
         <PinPopover
           clinic={selectedClinic}
           primaryContact={
             selectedContacts.find((c) => c.is_primary) || selectedContacts[0]
           }
+          primaryEmail={
+            selectedEmails.find((e) => e.is_primary) || selectedEmails[0]
+          }
           routeGroups={data.routeGroups}
           onClose={() => setSelectedClinicId(null)}
-          onOpenFullCrm={() => {
-            setDrawerOpen(true);
-            setFlyToTarget({ clinicId: selectedClinic.clinic_id, timestamp: Date.now() });
-          }}
+          onOpenFullCrm={() => setDrawerOpen(true)}
           onUpdateClinic={handleUpdateClinic}
           onQuickAddNote={handleAddNote}
+          onToast={showToast}
         />
       )}
 
-      {/* 460px iPad Slide-Over / Portrait Bottom Sheet Clinic 360° Drawer */}
+      {/* Full-Screen Clinic CRM View (Map completely hidden, focused on Call & Visit Log) */}
       {selectedClinic && drawerOpen && sheetsClient && (
         <ClinicDrawer
           clinic={selectedClinic}
@@ -648,6 +656,7 @@ export function App() {
           onUpsertEmail={handleUpsertEmail}
           onDeleteEmail={handleDeleteEmail}
           onAddNote={handleAddNote}
+          onToast={showToast}
         />
       )}
 
@@ -692,7 +701,7 @@ export function App() {
             setPendingIdentity({
               email: session.authMethod === 'demo' ? '' : session.userEmail,
               name: session.userName.replace(' (Demo)', ''),
-              authMethod: session.authMethod === 'google' ? 'google' : 'token',
+              authMethod: 'token',
             });
             setAuthState('onboarding');
           }}
