@@ -67,6 +67,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     if (authError) setError(authError);
   }, [authError]);
 
+  React.useEffect(() => {
+    setRememberedAccounts(listRememberedAccounts());
+    if (initialEmail) {
+      setEmail(initialEmail);
+      setShowNewDeviceLink(false);
+    }
+  }, [initialEmail, deviceLinkNotice]);
+
   const trimmedEmail = email.trim().toLowerCase();
   const matchedAccount = getRememberedAccount(trimmedEmail);
 
