@@ -16,6 +16,7 @@ import {
 } from './types';
 import {
   clearUserSession,
+  consumeDeviceConnectFromUrl,
   getActiveEmail,
   loadCachedData,
   loadUserSession,
@@ -56,6 +57,8 @@ export function App() {
   const [pendingIdentity, setPendingIdentity] = useState<SignedInIdentity | null>(null);
   const [session, setSession] = useState<UserSession | null>(null);
   const [verifyError, setVerifyError] = useState('');
+  const [prefillEmail, setPrefillEmail] = useState('');
+  const [deviceLinkNotice, setDeviceLinkNotice] = useState('');
 
   const [data, setData] = useState<BootstrapData>(EMPTY_DATA);
   const [syncing, setSyncing] = useState(false);
@@ -117,13 +120,18 @@ export function App() {
       try {
         const resp = await client.bootstrap();
         if (resp.ok && resp.data) {
+          saveUserSession(activeSession);
           saveCachedData(activeSession.userEmail, resp.data);
           setData(resp.data);
           applyConfigMapStyle(resp.data.config);
           if (isInitialVerify) setAuthState('ready');
         } else if (isInitialVerify) {
-          setVerifyError(resp.error || 'Could not verify Google Sheet connection.');
-          setAuthState('onboarding');
+          // Keep user on Login screen with clear error if password/auth failed
+          clearUserSession(activeSession.userEmail, false);
+          setSession(null);
+          setPrefillEmail(activeSession.userEmail);
+          setVerifyError(resp.error || 'Incorrect password or unable to connect to your Google Sheet.');
+          setAuthState('unauthenticated');
         } else {
           showToast(resp.error || 'Background sync failed — showing cached data.');
         }
@@ -135,6 +143,16 @@ export function App() {
   );
 
   useEffect(() => {
+    // 1. Check if opened via an Easy Sign-In Device Link (?connect=...)
+    const linked = consumeDeviceConnectFromUrl();
+    if (linked) {
+      setPrefillEmail(linked.email);
+      setDeviceLinkNotice(`Device linked for ${linked.email}! Enter your password to sign in.`);
+      setAuthState('unauthenticated');
+      return;
+    }
+
+    // 2. Otherwise restore active signed-in session automatically
     const activeEmail = getActiveEmail();
     if (!activeEmail) return;
     const saved = loadUserSession(activeEmail);
@@ -155,6 +173,7 @@ export function App() {
 
   const handleSignedIn = (identity: SignedInIdentity) => {
     setVerifyError('');
+    setDeviceLinkNotice('');
     setPendingIdentity(identity);
 
     if (identity.quickConnect) {
@@ -162,13 +181,12 @@ export function App() {
         userEmail: identity.email,
         userName: identity.name,
         authMethod: identity.authMethod,
-        sheetId: '',
+        sheetId: identity.quickConnect.sheetId || '',
         sheetUrl: identity.quickConnect.sheetUrl || '',
         webAppUrl: identity.quickConnect.webAppUrl,
         apiToken: identity.quickConnect.apiToken,
         onboardedAt: new Date().toISOString(),
       };
-      saveUserSession(newSession);
       setSession(newSession);
       setAuthState('verifying');
       refreshFromBackend(newSession, true);
@@ -522,12 +540,16 @@ export function App() {
   if (authState === 'unauthenticated') {
     return (
       <AuthGate
+        initialEmail={prefillEmail}
+        deviceLinkNotice={deviceLinkNotice}
+        authError={verifyError}
         onSignedIn={handleSignedIn}
-        onStartOnboarding={(prefillEmail) => {
+        onStartOnboarding={(emailArg) => {
           setVerifyError('');
+          setDeviceLinkNotice('');
           setPendingIdentity(
-            prefillEmail
-              ? { email: prefillEmail, name: prefillEmail.split('@')[0], authMethod: 'token' }
+            emailArg
+              ? { email: emailArg, name: emailArg.split('@')[0], authMethod: 'token' }
               : null
           );
           setAuthState('onboarding');
@@ -541,9 +563,9 @@ export function App() {
     return (
       <div className="flex h-[100dvh] w-screen flex-col items-center justify-center bg-slate-50 px-6 text-center">
         <Loader2 className="h-10 w-10 animate-spin text-teal-700" />
-        <h2 className="mt-4 text-lg font-bold text-slate-900">Connecting to your Google Sheet…</h2>
+        <h2 className="mt-4 text-lg font-bold text-slate-900">Signing you in…</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Verifying API_TOKEN and bootstrapping your 7 territory tabs.
+          Verifying your password and loading your territory.
         </p>
       </div>
     );

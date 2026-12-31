@@ -8,7 +8,6 @@ import {
   Rocket,
 } from 'lucide-react';
 import { BootstrapData, Clinic, ClinicEmail, UserSession } from '../../types';
-import { generateRandomToken } from '../../lib/formatters';
 import { SheetsClient } from '../../lib/sheetsApi';
 import { StepSheetLink } from './StepSheetLink';
 import { StepAppsScript } from './StepAppsScript';
@@ -25,7 +24,7 @@ interface OnboardingWizardProps {
 }
 
 const STEPS = [
-  { id: 1, label: 'Profile & Sheet' },
+  { id: 1, label: 'Login & Sheet' },
   { id: 2, label: 'Code.gs' },
   { id: 3, label: 'Deploy' },
   { id: 4, label: 'Verify' },
@@ -42,19 +41,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [step, setStep] = useState(1);
   const [repEmail, setRepEmail] = useState(initialEmail || initialSession?.userEmail || '');
   const [repName, setRepName] = useState(initialName || initialSession?.userName || '');
+  const [password, setPassword] = useState(initialSession?.apiToken || '');
   const [sheetUrl, setSheetUrl] = useState(initialSession?.sheetUrl || '');
   const [sheetId, setSheetId] = useState(initialSession?.sheetId || '');
-  const [apiToken, setApiToken] = useState(initialSession?.apiToken || generateRandomToken(20));
   const [webAppUrl, setWebAppUrl] = useState(initialSession?.webAppUrl || '');
   const [verifiedData, setVerifiedData] = useState<BootstrapData | null>(null);
 
   const normalizedEmail = repEmail.trim().toLowerCase();
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
+  const isPasswordValid = password.trim().length >= 6;
 
   const canAdvance = (): boolean => {
-    if (step === 1) return isEmailValid && Boolean(sheetId);
+    if (step === 1) return isEmailValid && isPasswordValid && Boolean(sheetId);
     if (step === 2) return true;
-    if (step === 3) return apiToken.trim().length >= 8;
+    if (step === 3) return isPasswordValid;
     if (step === 4) return Boolean(verifiedData);
     return true;
   };
@@ -66,7 +66,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     sheetId,
     sheetUrl,
     webAppUrl: webAppUrl.trim(),
-    apiToken: apiToken.trim(),
+    apiToken: password.trim(),
     onboardedAt: new Date().toISOString(),
   });
 
@@ -88,7 +88,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
       erp_data_as_of: result.erpDataAsOf,
     });
     if (!syncResp.ok) {
-      throw new Error(syncResp.error || 'Failed to sync imported ERP rows.');
+      throw new Error(syncResp.error || 'Failed to sync imported Cognos rows.');
     }
     const freshResp = await client.bootstrap();
     const nextData: BootstrapData =
@@ -128,7 +128,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             <div>
               <h1 className="text-base font-bold text-slate-900">Start Your Territory — Setup Wizard</h1>
               <p className="text-xs text-slate-500">
-                {normalizedEmail || 'Step-by-step private Google Sheet setup'}
+                {normalizedEmail || 'One-time setup — then sign in anytime with just email & password'}
               </p>
             </div>
           </div>
@@ -186,10 +186,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
             <StepSheetLink
               repEmail={repEmail}
               repName={repName}
+              password={password}
               sheetUrl={sheetUrl}
               onChangeIdentity={(email, name) => {
                 setRepEmail(email);
                 setRepName(name);
+              }}
+              onChangePassword={(p) => {
+                setPassword(p);
+                setVerifiedData(null);
               }}
               onChangeSheet={(url, id) => {
                 setSheetUrl(url);
@@ -202,10 +207,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
           {step === 3 && (
             <StepDeploy
-              apiToken={apiToken}
+              password={password}
               userEmail={normalizedEmail}
-              onChangeToken={(t) => {
-                setApiToken(t);
+              onChangePassword={(p) => {
+                setPassword(p);
                 setVerifiedData(null);
               }}
             />
@@ -214,7 +219,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           {step === 4 && (
             <StepVerify
               webAppUrl={webAppUrl}
-              apiToken={apiToken}
+              apiToken={password}
               userEmail={normalizedEmail}
               verifiedData={verifiedData}
               onChangeUrl={(u) => {

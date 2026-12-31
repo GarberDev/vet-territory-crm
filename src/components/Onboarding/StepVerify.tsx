@@ -178,7 +178,7 @@ export const StepVerify: React.FC<StepVerifyProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {renderBadge(checks.reachable, '1. Web App Reachable')}
-        {renderBadge(checks.tokenAccepted, '2. API_TOKEN Accepted')}
+        {renderBadge(checks.tokenAccepted, '2. Password Accepted')}
         {renderBadge(checks.tabsPresent, '3. All 7 Tabs Present')}
       </div>
 

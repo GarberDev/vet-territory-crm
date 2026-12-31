@@ -10,6 +10,9 @@ import {
   LogOut,
   ExternalLink,
   Wand2,
+  Copy,
+  Share2,
+  Smartphone,
 } from 'lucide-react';
 import {
   Clinic,
@@ -19,6 +22,8 @@ import {
   UserSession,
 } from '../../types';
 import { MAP_STYLES, MapStyleId } from '../../lib/mapStyles';
+import { buildDeviceConnectLink } from '../../lib/sheetsApi';
+import { copyText } from '../../lib/formatters';
 import { ErpImportPanel } from '../Onboarding/ErpImportPanel';
 
 type SettingsTab = 'import' | 'map_style' | 'city_painter' | 'routes' | 'account';
@@ -414,6 +419,55 @@ export const SettingsImport: React.FC<SettingsImportProps> = ({
                   </p>
                 )}
               </div>
+
+              {session.authMethod !== 'demo' && session.webAppUrl && (
+                <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-teal-950">
+                    <Smartphone className="h-4 w-4 text-teal-700" />
+                    Easy Sign-In Link for Your iPhone / Other Devices
+                  </div>
+                  <p className="text-xs text-teal-900/85">
+                    Send this link to another device so you never have to paste your Apps Script URL again. It does <strong>not</strong> include your password — just open the link and sign in with your password.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const link = buildDeviceConnectLink(session);
+                        if (await copyText(link)) {
+                          setCityStatus('Easy Sign-In Link copied!');
+                          setTimeout(() => setCityStatus(''), 2500);
+                        }
+                      }}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      {cityStatus === 'Easy Sign-In Link copied!' ? 'Copied Link!' : 'Copy Easy Sign-In Link'}
+                    </button>
+                    {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const link = buildDeviceConnectLink(session);
+                          try {
+                            await navigator.share({
+                              title: 'VetTerritory CRM — Easy Sign-In',
+                              text: `Sign in to VetTerritory CRM (${session.userEmail})`,
+                              url: link,
+                            });
+                          } catch {
+                            // user cancelled share sheet
+                          }
+                        }}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-4 text-xs font-semibold text-teal-900 hover:bg-teal-50"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        Share / AirDrop Link
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-3">
                 <button

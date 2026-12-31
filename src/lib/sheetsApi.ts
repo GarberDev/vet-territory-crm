@@ -12,6 +12,16 @@ import {
 } from '../types';
 
 const ACTIVE_EMAIL_KEY = 'vetcrm:active_email';
+const ACCOUNTS_REGISTRY_KEY = 'vetcrm:accounts';
+
+export interface RememberedAccount {
+  email: string;
+  userName: string;
+  webAppUrl: string;
+  sheetUrl: string;
+  sheetId: string;
+  lastUsedAt: string;
+}
 
 function sessionKey(email: string): string {
   return `vetcrm:session:${email.trim().toLowerCase()}`;
@@ -33,6 +43,116 @@ export function setActiveEmail(email: string | null): void {
   }
 }
 
+/* =========================================================
+ * Remembered Accounts on this Device (stores Web App URL
+ * per email WITHOUT password so Sign Out never forces
+ * re-pasting the Apps Script URL!)
+ * ========================================================= */
+
+export function listRememberedAccounts(): RememberedAccount[] {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_REGISTRY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as RememberedAccount[]).sort((a, b) =>
+      (b.lastUsedAt || '').localeCompare(a.lastUsedAt || '')
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function getRememberedAccount(email: string): RememberedAccount | null {
+  const norm = email.trim().toLowerCase();
+  if (!norm) return null;
+  return listRememberedAccounts().find((a) => a.email === norm) || null;
+}
+
+export function saveRememberedAccount(account: Omit<RememberedAccount, 'lastUsedAt'>): void {
+  const normEmail = account.email.trim().toLowerCase();
+  if (!normEmail || !account.webAppUrl) return;
+  const list = listRememberedAccounts().filter((a) => a.email !== normEmail);
+  list.unshift({
+    ...account,
+    email: normEmail,
+    lastUsedAt: new Date().toISOString(),
+  });
+  localStorage.setItem(ACCOUNTS_REGISTRY_KEY, JSON.stringify(list));
+}
+
+export function forgetRememberedAccount(email: string): void {
+  const normEmail = email.trim().toLowerCase();
+  const list = listRememberedAccounts().filter((a) => a.email !== normEmail);
+  localStorage.setItem(ACCOUNTS_REGISTRY_KEY, JSON.stringify(list));
+  localStorage.removeItem(sessionKey(normEmail));
+  localStorage.removeItem(cacheKey(normEmail));
+}
+
+/**
+ * Builds a password-free "Easy Sign-In Link" so a rep can AirDrop / text / bookmark
+ * their territory link onto a new phone, iPad, or laptop and sign in with just their Password.
+ */
+export function buildDeviceConnectLink(session: UserSession): string {
+  const payload = {
+    e: session.userEmail.trim().toLowerCase(),
+    n: session.userName || '',
+    u: session.webAppUrl.trim(),
+    s: session.sheetUrl || '',
+    i: session.sheetId || '',
+  };
+  const json = JSON.stringify(payload);
+  const encoded = btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}?connect=${encoded}`;
+}
+
+/**
+ * Checks URL for ?connect=<payload>, remembers that account on this device,
+ * strips the query parameter cleanly from the address bar, and returns the email.
+ */
+export function consumeDeviceConnectFromUrl(): RememberedAccount | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('connect');
+    if (!token) return null;
+
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const json = decodeURIComponent(escape(atob(padded + '='.repeat(padLen))));
+    const data = JSON.parse(json) as { e?: string; n?: string; u?: string; s?: string; i?: string };
+
+    if (!data.e || !data.u || !data.u.startsWith('https://script.google.com/')) {
+      return null;
+    }
+
+    const account: RememberedAccount = {
+      email: data.e.trim().toLowerCase(),
+      userName: data.n || data.e.split('@')[0],
+      webAppUrl: data.u.trim(),
+      sheetUrl: data.s || '',
+      sheetId: data.i || '',
+      lastUsedAt: new Date().toISOString(),
+    };
+
+    saveRememberedAccount(account);
+
+    // Strip ?connect= from browser URL cleanly
+    params.delete('connect');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    return account;
+  } catch {
+    return null;
+  }
+}
+
 export function loadUserSession(email: string): UserSession | null {
   try {
     const raw = localStorage.getItem(sessionKey(email));
@@ -47,8 +167,21 @@ export function saveUserSession(session: UserSession): void {
   const normEmail = session.userEmail.trim().toLowerCase();
   localStorage.setItem(sessionKey(normEmail), JSON.stringify({ ...session, userEmail: normEmail }));
   setActiveEmail(normEmail);
+  if (session.authMethod !== 'demo' && session.webAppUrl) {
+    saveRememberedAccount({
+      email: normEmail,
+      userName: session.userName,
+      webAppUrl: session.webAppUrl,
+      sheetUrl: session.sheetUrl,
+      sheetId: session.sheetId,
+    });
+  }
 }
 
+/**
+ * Signs the user out while keeping their remembered account link on this device
+ * so next sign-in requires ONLY Email + Password.
+ */
 export function clearUserSession(email: string, wipeCache = false): void {
   const normEmail = email.trim().toLowerCase();
   localStorage.removeItem(sessionKey(normEmail));
@@ -75,7 +208,7 @@ export function saveCachedData(email: string, data: BootstrapData): void {
   try {
     localStorage.setItem(cacheKey(email), JSON.stringify(data));
   } catch {
-    // localStorage quota exceeded — keep app running smoothly
+    // localStorage quota exceeded
   }
 }
 
@@ -111,7 +244,7 @@ export interface SheetsApiResponse<T = unknown> {
  */
 export async function callAppsScript<T = unknown>(
   webAppUrl: string,
-  apiToken: string,
+  password: string,
   action: string,
   payload: Record<string, unknown> = {},
   userEmail?: string
@@ -122,13 +255,15 @@ export async function callAppsScript<T = unknown>(
   }
 
   try {
+    const cleanPass = password.trim();
     const res = await fetch(cleanUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=utf-8',
       },
       body: JSON.stringify({
-        token: apiToken.trim(),
+        password: cleanPass,
+        token: cleanPass, // backward compatibility with legacy API_TOKEN deployments
         action,
         payload,
         userEmail: userEmail || '',
@@ -141,9 +276,10 @@ export async function callAppsScript<T = unknown>(
     try {
       json = JSON.parse(text) as SheetsApiResponse<T>;
     } catch {
-      const htmlHint = text.includes('accounts.google.com') || text.includes('<!DOCTYPE html>')
-        ? 'Apps Script returned an HTML login/error page. Make sure your deployment has "Who has access: Anyone" and you pasted the /exec URL.'
-        : 'Unexpected non-JSON response from Apps Script Web App.';
+      const htmlHint =
+        text.includes('accounts.google.com') || text.includes('<!DOCTYPE html>')
+          ? 'Apps Script returned a login/error page. Make sure your deployment has "Who has access: Anyone" and uses the /exec URL.'
+          : 'Unexpected non-JSON response from Apps Script Web App.';
       return { ok: false, code: 'INVALID_RESPONSE', error: htmlHint };
     }
 
@@ -187,7 +323,13 @@ export class SheetsClient {
 
   async upsertClinic(clinic: Partial<Clinic> & { clinic_id: string }) {
     if (this.isDemo) return { ok: true, data: { clinic } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'upsert_clinic', clinic as Record<string, unknown>, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'upsert_clinic',
+      clinic as Record<string, unknown>,
+      this.session.userEmail
+    );
   }
 
   async bulkSetRoute(clinicIds: string[], routeGroupId: string) {
@@ -203,32 +345,68 @@ export class SheetsClient {
 
   async upsertContact(contact: Contact) {
     if (this.isDemo) return { ok: true, data: { item: contact } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'upsert_contact', contact as unknown as Record<string, unknown>, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'upsert_contact',
+      contact as unknown as Record<string, unknown>,
+      this.session.userEmail
+    );
   }
 
   async deleteContact(contactId: string) {
     if (this.isDemo) return { ok: true, data: { deleted: 1 } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'delete_contact', { contact_id: contactId }, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'delete_contact',
+      { contact_id: contactId },
+      this.session.userEmail
+    );
   }
 
   async upsertEmail(email: ClinicEmail) {
     if (this.isDemo) return { ok: true, data: { item: email } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'upsert_email', email as unknown as Record<string, unknown>, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'upsert_email',
+      email as unknown as Record<string, unknown>,
+      this.session.userEmail
+    );
   }
 
   async deleteEmail(emailId: string) {
     if (this.isDemo) return { ok: true, data: { deleted: 1 } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'delete_email', { email_id: emailId }, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'delete_email',
+      { email_id: emailId },
+      this.session.userEmail
+    );
   }
 
   async addNote(note: ClinicNote & { next_follow_up_date?: string; next_follow_up_note?: string }) {
     if (this.isDemo) return { ok: true, data: { note } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'add_note', note as unknown as Record<string, unknown>, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'add_note',
+      note as unknown as Record<string, unknown>,
+      this.session.userEmail
+    );
   }
 
   async upsertSchedule(entry: ScheduleEntry) {
     if (this.isDemo) return { ok: true, data: { schedule: entry } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'upsert_schedule', entry as unknown as Record<string, unknown>, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'upsert_schedule',
+      entry as unknown as Record<string, unknown>,
+      this.session.userEmail
+    );
   }
 
   async syncErpImport(payload: {
@@ -256,7 +434,6 @@ export class SheetsClient {
         },
       };
     }
-    // Batch large imports in chunks of 150 clinics to stay fast inside Apps Script execution limits
     const CHUNK_SIZE = 150;
     let totalAdded = 0;
     let totalUpdated = 0;
@@ -301,31 +478,22 @@ export class SheetsClient {
 
   async saveConfig(entries: CrmConfig) {
     if (this.isDemo) return { ok: true, data: { config: entries } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'save_config', { entries }, this.session.userEmail);
+    return callAppsScript(
+      this.session.webAppUrl,
+      this.session.apiToken,
+      'save_config',
+      { entries },
+      this.session.userEmail
+    );
   }
 
   async upsertRouteGroup(group: RouteGroup) {
     if (this.isDemo) return { ok: true, data: { item: group } };
-    return callAppsScript(this.session.webAppUrl, this.session.apiToken, 'upsert_route_group', group as unknown as Record<string, unknown>, this.session.userEmail);
-  }
-
-  async generateAiEmail(payload: {
-    clinicNickname: string;
-    pocName: string;
-    goal: string;
-    roughNotes: string;
-    recentNotes: string;
-    promoContext: string;
-    signature: string;
-  }) {
-    if (this.isDemo) {
-      return { ok: true, data: { configured: false } };
-    }
-    return callAppsScript<{ configured: boolean; subject?: string; body?: string; error?: string }>(
+    return callAppsScript(
       this.session.webAppUrl,
       this.session.apiToken,
-      'generate_ai_email',
-      payload,
+      'upsert_route_group',
+      group as unknown as Record<string, unknown>,
       this.session.userEmail
     );
   }

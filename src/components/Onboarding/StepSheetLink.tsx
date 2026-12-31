@@ -1,41 +1,56 @@
-import React from 'react';
-import { ExternalLink, CheckCircle2, FileSpreadsheet, AlertCircle, User } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ExternalLink,
+  CheckCircle2,
+  FileSpreadsheet,
+  AlertCircle,
+  User,
+  Lock,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { extractGoogleSheetId } from '../../lib/formatters';
 
 interface StepSheetLinkProps {
   repEmail: string;
   repName: string;
+  password: string;
   sheetUrl: string;
   onChangeIdentity: (email: string, name: string) => void;
+  onChangePassword: (password: string) => void;
   onChangeSheet: (url: string, sheetId: string) => void;
 }
 
 export const StepSheetLink: React.FC<StepSheetLinkProps> = ({
   repEmail,
   repName,
+  password,
   sheetUrl,
   onChangeIdentity,
+  onChangePassword,
   onChangeSheet,
 }) => {
+  const [showPass, setShowPass] = useState(false);
   const sheetId = extractGoogleSheetId(sheetUrl);
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(repEmail.trim());
+  const passwordValid = password.trim().length >= 6;
 
   return (
     <div className="space-y-5">
       <div>
         <h3 className="text-lg font-bold text-slate-900">
-          Step 1 — Rep Profile &amp; Private Google Sheet
+          Step 1 — Create Your Login &amp; Link Google Sheet
         </h3>
         <p className="mt-1 text-sm text-slate-600">
-          Every sales rep connects their own private Google Sheet. Once connected, you never manually edit the sheet — the app reads, writes, and accepts future Cognos Import <code className="font-mono font-semibold text-slate-800">.xlsx</code> re-uploads directly.
+          Pick the email and password you will use to sign in from now on, and connect your private Google Sheet. Once set up, you only ever log in with your email and password — and upload future Cognos Import <code className="font-mono font-semibold text-slate-800">.xlsx</code> files directly inside the app.
         </p>
       </div>
 
-      {/* Rep Email & Name */}
+      {/* Rep Login Profile */}
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600">
           <User className="h-3.5 w-3.5 text-teal-700" />
-          Your Rep Details (Isolates Cache on Shared iPads)
+          Your Login Credentials
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -43,12 +58,13 @@ export const StepSheetLink: React.FC<StepSheetLinkProps> = ({
               htmlFor="wizard-rep-email"
               className="block text-xs font-semibold text-slate-700 mb-1"
             >
-              Rep Email <span className="text-rose-500">*</span>
+              Username / Email <span className="text-rose-500">*</span>
             </label>
             <input
               id="wizard-rep-email"
               type="email"
               required
+              autoComplete="username"
               value={repEmail}
               onChange={(e) => onChangeIdentity(e.target.value, repName)}
               placeholder="you@example.com"
@@ -72,9 +88,44 @@ export const StepSheetLink: React.FC<StepSheetLinkProps> = ({
             />
           </div>
         </div>
+
+        <div>
+          <label
+            htmlFor="wizard-password"
+            className="block text-xs font-semibold text-slate-700 mb-1"
+          >
+            Choose Your Login Password <span className="text-rose-500">*</span>
+          </label>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="wizard-password"
+              type={showPass ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => onChangePassword(e.target.value)}
+              placeholder="Choose a memorable password (6+ characters)"
+              className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-10 pr-11 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              aria-label={showPass ? 'Hide password' : 'Show password'}
+              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          {password.length > 0 && !passwordValid && (
+            <p className="mt-1 text-xs font-medium text-amber-700">
+              Password must be at least 6 characters.
+            </p>
+          )}
+        </div>
+
         {repEmail.trim().length > 0 && !emailValid && (
           <p className="text-xs font-medium text-amber-700">
-            Enter a valid email address so your local iPad session is saved properly.
+            Enter a valid email address so your login is saved properly.
           </p>
         )}
       </div>

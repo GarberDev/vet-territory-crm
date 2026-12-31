@@ -6,15 +6,13 @@
  * 2. Paste this entire file into Code.gs and Save.
  * 3. Select "setupSheets" in the toolbar dropdown and click Run (authorize once).
  * 4. Open Project Settings (gear icon) -> Script Properties -> Add:
- *      API_TOKEN        = <paste token generated in Onboarding Wizard>
- *      AUTHORIZED_EMAIL = <optional: your Google email for defense-in-depth>
- *      LLM_API_KEY      = <optional: Gemini or OpenAI API key for AI Email proxy>
- *      LLM_PROVIDER     = <optional: "gemini" (default) or "openai">
- *      LLM_MODEL        = <optional: e.g. "gemini-2.5-flash" or "gpt-4o-mini">
+ *      APP_PASSWORD     = <the login password you chose in Step 1>
+ *      AUTHORIZED_EMAIL = <your login email address>
+ *    (Legacy API_TOKEN is also accepted automatically if already configured.)
  * 5. Click Deploy -> New deployment -> Web app:
  *      Execute as: Me
- *      Who has access: Anyone (protected by API_TOKEN)
- * 6. Copy the /exec Web App URL into the CRM Onboarding Wizard.
+ *      Who has access: Anyone (protected by your Email + Password)
+ * 6. Copy the /exec Web App URL once into the CRM Setup Wizard.
  */
 
 var SCHEMA = {
@@ -264,25 +262,27 @@ function doPost(e) {
     }
 
     var body = JSON.parse(e.postData.contents);
-    var token = String(body.token || '').trim();
+    var providedPassword = String(body.password || body.token || '').trim();
     var action = String(body.action || '').trim();
     var payload = body.payload || {};
     var userEmail = String(body.userEmail || '').trim().toLowerCase();
 
     var props = PropertiesService.getScriptProperties();
-    var expectedToken = String(props.getProperty('API_TOKEN') || '').trim();
-    if (!expectedToken) {
+    var expectedPassword = String(
+      props.getProperty('APP_PASSWORD') || props.getProperty('API_TOKEN') || ''
+    ).trim();
+    if (!expectedPassword) {
       return jsonResponse({
         ok: false,
         code: 'TOKEN_NOT_CONFIGURED',
-        error: 'API_TOKEN is not configured in Apps Script Project Settings -> Script Properties.'
+        error: 'APP_PASSWORD is not configured in Apps Script Project Settings -> Script Properties.'
       });
     }
-    if (!token || token !== expectedToken) {
+    if (!providedPassword || providedPassword !== expectedPassword) {
       return jsonResponse({
         ok: false,
         code: 'INVALID_TOKEN',
-        error: 'Invalid API_TOKEN. Verify the token matches Script Properties and redeploy if changed.'
+        error: 'Incorrect password. Verify APP_PASSWORD in Apps Script Project Settings -> Script Properties.'
       });
     }
 
@@ -291,7 +291,7 @@ function doPost(e) {
       return jsonResponse({
         ok: false,
         code: 'UNAUTHORIZED_EMAIL',
-        error: 'Signed-in email does not match AUTHORIZED_EMAIL configured in Script Properties.'
+        error: 'Email address does not match AUTHORIZED_EMAIL configured in Script Properties.'
       });
     }
 
